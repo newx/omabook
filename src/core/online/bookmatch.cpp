@@ -41,26 +41,6 @@ QString plainText(QString text) {
     return text.trimmed();
 }
 
-// Lowercase words with accents folded, so "Gödel" and "Godel" are one name.
-QStringList words(const QString &text) {
-    QString folded;
-    for (const QChar &c : text.normalized(QString::NormalizationForm_KD).toLower()) {
-        if (c.isLetterOrNumber())
-            folded.append(c);
-        else if (!c.isMark() && c != QLatin1Char('\'') && c != QChar(0x2019))
-            folded.append(QLatin1Char(' '));
-    }
-    return folded.split(QLatin1Char(' '), Qt::SkipEmptyParts);
-}
-
-QStringList titleWords(const QString &title) {
-    QStringList list = words(BookMatches::searchTitle(title));
-    if (list.size() > 1 && (list.first() == QLatin1String("the") || list.first() == QLatin1String("a")
-                            || list.first() == QLatin1String("an")))
-        list.removeFirst();
-    return list;
-}
-
 Result<QJsonObject> parseObject(const QByteArray &json, const QString &source) {
     QJsonParseError problem;
     const QJsonDocument document = QJsonDocument::fromJson(json, &problem);
@@ -106,6 +86,25 @@ QString searchTitle(const QString &title) {
     if (colon > 0)
         cleaned = cleaned.left(colon);
     return cleaned.simplified();
+}
+
+QStringList words(const QString &text) {
+    QString folded;
+    for (const QChar &c : text.normalized(QString::NormalizationForm_KD).toLower()) {
+        if (c.isLetterOrNumber())
+            folded.append(c);
+        else if (!c.isMark() && c != QLatin1Char('\'') && c != QChar(0x2019))
+            folded.append(QLatin1Char(' '));
+    }
+    return folded.split(QLatin1Char(' '), Qt::SkipEmptyParts);
+}
+
+QStringList titleWords(const QString &title) {
+    QStringList list = words(searchTitle(title));
+    if (list.size() > 1 && (list.first() == QLatin1String("the") || list.first() == QLatin1String("a")
+                            || list.first() == QLatin1String("an")))
+        list.removeFirst();
+    return list;
 }
 
 QUrl openLibrarySearch(const QString &title, const QString &author, const QString &isbn) {

@@ -34,5 +34,6 @@
         <file alias="Theme.qml">qml/Theme.qml</file>
         <file alias="VectorIcon.qml">qml/VectorIcon.qml</file>
         <file alias="brand/mark.png">../../assets/omabook-mark.png</file>
+        <file alias="WishlistView.qml">qml/WishlistView.qml</file>
     </qresource>
 </RCC>

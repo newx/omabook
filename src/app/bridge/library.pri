@@ -3,11 +3,13 @@ HEADERS += \
     $$PWD/importworker.h \
     $$PWD/librarymodel.h \
     $$PWD/onlinemetadata.h \
-    $$PWD/sidebarmodel.h
+    $$PWD/sidebarmodel.h \
+    $$PWD/wishlistmodel.h
 
 SOURCES += \
     $$PWD/bookdetailsmodel.cpp \
     $$PWD/importworker.cpp \
     $$PWD/librarymodel.cpp \
     $$PWD/onlinemetadata.cpp \
-    $$PWD/sidebarmodel.cpp
+    $$PWD/sidebarmodel.cpp \
+    $$PWD/wishlistmodel.cpp

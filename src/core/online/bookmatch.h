@@ -47,6 +47,11 @@ QString parseOpenLibraryDescription(const QByteArray &json);
 // no subtitle.
 QString searchTitle(const QString &title);
 
+// Lowercase words with accents folded, so "Gödel" and "Godel" are one name.
+QStringList words(const QString &text);
+// The words of the main title, without a leading article.
+QStringList titleWords(const QString &title);
+
 // Whether a match is this book beyond reasonable doubt: the same main title,
 // and an author in common. This is what lets a match be used with nobody
 // looking, so it would rather miss than guess.

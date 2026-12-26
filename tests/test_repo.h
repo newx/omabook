@@ -16,6 +16,7 @@
 #include "core/repo/readingsessions.h"
 #include "core/repo/shelfrepository.h"
 #include "core/repo/taxonomy.h"
+#include "core/repo/wishlist.h"
 #include "core/result.h"
 
 namespace {
@@ -282,6 +283,75 @@ private slots:
         QCOMPARE(ReadingStatsRepository::streakOf({ ago(1), ago(2) }, today), qint64(2));
         QCOMPARE(ReadingStatsRepository::streakOf({ ago(0), ago(1), ago(3) }, today), qint64(2));
         QCOMPARE(ReadingStatsRepository::streakOf({ ago(2) }, today), qint64(0));
+    }
+
+    // --- Wishlist ----------------------------------------------------------
+
+    void aWishIsRecognisedAndNotMistaken_data() {
+        QTest::addColumn<QString>("wish");
+        QTest::addColumn<QString>("author");
+        QTest::addColumn<QString>("book");
+        QTest::addColumn<QString>("bookAuthor");
+        QTest::addColumn<bool>("expected");
+        const auto row = [](const char *name, const char *w, const char *a, const char *b, const char *ba, bool e) {
+            QTest::newRow(name) << QString::fromUtf8(w) << QString::fromUtf8(a) << QString::fromUtf8(b)
+                                << QString::fromUtf8(ba) << e;
+        };
+        row("same", "Dune", "", "Dune", "", true);
+        row("edition", "The Way to Geometry", "", "Way To Geometry (2nd Edition)", "", true);
+        row("subtitle", "Dune: Deluxe", "", "Dune", "", true);
+        row("inside another", "Dune", "", "The Sand Dune Handbook", "Someone", false);
+        row("short with author", "Dune", "Frank Herbert", "Dune Messiah Omnibus", "Frank Herbert", true);
+        row("surname first", "Dune", "Herbert, Frank", "Dune Messiah Omnibus", "F. Herbert", true);
+        row("not a whole word", "Accelerate", "", "Accelerated Learning", "", false);
+        row("long title inside", "Structure and Interpretation of Computer Programs", "",
+            "MIT Structure and Interpretation of Computer Programs", "", true);
+        row("accents", "Gödel, Escher, Bach", "", "Godel, Escher, Bach", "", true);
+    }
+    void aWishIsRecognisedAndNotMistaken() {
+        QFETCH(QString, wish);
+        QFETCH(QString, author);
+        QFETCH(QString, book);
+        QFETCH(QString, bookAuthor);
+        QFETCH(bool, expected);
+        Wish w;
+        w.title = wish;
+        w.author = author;
+        Book b;
+        b.title = book;
+        b.sourcePath = QStringLiteral("/books/x.epub");
+        if (!bookAuthor.isEmpty())
+            b.authors = QStringList { bookAuthor };
+        QCOMPARE(WishlistRepository::matches(w, b, QString()), expected);
+        w.isbn = QStringLiteral("978-0-14-043531-3");
+        QVERIFY(WishlistRepository::matches(w, b, QStringLiteral("9780140435313")));
+    }
+
+    void importingAWantedBookTicksItOff() {
+        auto db = Database::openForTest();
+        WishlistRepository wishlist(db->connection());
+        BookRepository books(db->connection());
+        Wish wish;
+        wish.title = QStringLiteral("Flatland");
+        const qint64 id = wishlist.add(wish).value();
+        wish.title = QStringLiteral("Flatland: A Romance");
+        QVERIFY(wishlist.add(wish).error().message.contains(QStringLiteral("already")));
+        wish.title = QStringLiteral(" ... ");
+        QVERIFY(wishlist.add(wish).isErr());
+        QCOMPARE(wishlist.reconcile().value(), 0);
+
+        const qint64 book = books.insert(makeBook(QStringLiteral("Flatland"), QStringLiteral("/f"),
+                                                  QStringLiteral("f"))).value();
+        QCOMPARE(wishlist.reconcile().value(), 1);
+        QCOMPARE(wishlist.list().value().first().bookId, book);
+        QCOMPARE(wishlist.countWanted().value(), qint64(0));
+        QCOMPARE(wishlist.reconcile().value(), 0);
+
+        QVERIFY(wishlist.setAcquired(id, false).isOk());
+        QCOMPARE(wishlist.countWanted().value(), qint64(1));
+        QCOMPARE(wishlist.list().value().first().bookId, qint64(0));
+        // That was not it, and looking again must not decide otherwise.
+        QCOMPARE(wishlist.reconcile().value(), 0);
     }
 
     // --- ReaderAppearance ------------------------------------------------

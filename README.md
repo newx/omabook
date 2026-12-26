@@ -157,6 +157,11 @@ are painted over the text, in PDFs as well as EPUBs.
 
 ![The reader, with a book open and a passage highlighted](docs/screenshots/reader.jpg)
 
+### Wishlist
+
+Books you want and do not have. Import one and it is ticked off by itself: the
+title, author and file name are compared here, and nothing is sent anywhere.
+
 ### Reading stats
 
 Minutes a day over the last month, days in a row, books finished, and where the

@@ -18,6 +18,7 @@ ApplicationWindow {
     ThemeModel { id: themeModel }
     NotesModel { id: notesModel }
     ReadingStatsModel { id: readingStats }
+    WishlistModel { id: wishlistModel }
     OnlineMetadata {
         id: online
         onApplied: (bookId) => {
@@ -35,8 +36,10 @@ ApplicationWindow {
     property bool showingNotes: sidebarView.current === "notes"
     property bool showingSettings: sidebarView.current === "settings"
     property bool showingStats: sidebarView.current === "stats"
+    property bool showingWishlist: sidebarView.current === "wishlist"
     /// The grid, as against one of the pages that take its place.
-    readonly property bool showingBooks: !showingNotes && !showingSettings && !showingStats && !showingDetails
+    readonly property bool showingBooks: !showingNotes && !showingSettings && !showingStats
+                                         && !showingWishlist && !showingDetails
     /// A book's own page, over whichever list it was opened from.
     property bool showingDetails: false
 
@@ -182,7 +185,12 @@ ApplicationWindow {
     Connections {
         target: library
         // The import runs off the UI thread; refresh the sidebar when it lands.
-        function onBusyChanged() { if (!library.busy) sidebarData.reload() }
+        function onBusyChanged() {
+            if (library.busy) return
+            sidebarData.reload()
+            // What was just imported may be something that was wanted.
+            wishlistModel.reload()
+        }
     }
 
     Component.onCompleted: {
@@ -651,6 +659,7 @@ ApplicationWindow {
             model: sidebarData
             busy: library.busy
             noteCount: notesModel.count
+            wishCount: wishlistModel.count_wanted
             onNewShelfRequested: shelfDialog.show(0)
             onEditRequested: (filter, name) => {
                 if (filter.startsWith("shelf:")) {
@@ -678,7 +687,8 @@ ApplicationWindow {
             onSearched: (query) => {
                 window.showingDetails = false
                 // Neither of these is a list, so a search needs one to show in.
-                if (window.showingNotes || window.showingSettings || window.showingStats) sidebarView.current = "all"
+                if (window.showingNotes || window.showingSettings || window.showingStats
+                    || window.showingWishlist) sidebarView.current = "all"
                 library.setSearchAndReload(query)
             }
             onImportRequested: folderDialog.open()
@@ -911,6 +921,13 @@ ApplicationWindow {
                     target: statsLoader.item
                     function onBookPicked(bookId) { window.openDetails(bookId) }
                 }
+            }
+
+            WishlistView {
+                anchors.fill: parent
+                visible: window.showingWishlist && !window.showingDetails
+                wishlist: wishlistModel
+                onBookPicked: (bookId) => window.openDetails(bookId)
             }
 
             NotesView {
