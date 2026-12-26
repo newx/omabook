@@ -13,6 +13,7 @@ SOURCES += \
     $$PWD/main.cpp
 
 # One file list per bridge, for the same reason core is split per subsystem.
+include($$PWD/bridge/ai.pri)
 include($$PWD/bridge/library.pri)
 include($$PWD/bridge/notes.pri)
 include($$PWD/bridge/reader.pri)

@@ -21,6 +21,7 @@ HEADERS += \
     $$PWD/test_repo.h \
     $$PWD/test_import.h \
     $$PWD/test_parsers.h \
+    $$PWD/test_ai.h \
     $$PWD/test_online.h \
     $$PWD/test_serve.h
 

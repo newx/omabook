@@ -1,5 +1,6 @@
 <RCC>
     <qresource prefix="/">
+        <file alias="AiSection.qml">qml/AiSection.qml</file>
         <file alias="AppearancePopup.qml">qml/AppearancePopup.qml</file>
         <file alias="BookCard.qml">qml/BookCard.qml</file>
         <file alias="BrandMark.qml">qml/BrandMark.qml</file>

@@ -11,6 +11,7 @@ Item {
     property var library: null
     property OnlineMetadata online
     property DeviceServer devices
+    property AiSettings ai
 
     readonly property bool ready: view.library !== null && view.library !== undefined
 
@@ -119,6 +120,9 @@ Item {
                     font.pixelSize: 12
                 }
             }
+
+            // ---------------------------------------------------------------
+            AiSection { Layout.fillWidth: true; ai: view.ai }
 
             // ---------------------------------------------------------------
             SettingsHeading { text: "READING DEVICES" }

@@ -3,16 +3,13 @@
 A personal book library and reader, in the spirit of Apple Books, built as a
 native Omarchy app in the idiom of `omawrite` and `omacalc`.
 
-**Status:** the specification for this branch, with the AI and speech features
-removed.
-**Branch:** `main`. The full application, with the assistant and reading
-aloud, is `main-with-ai-features`.
+**Status:** the specification for this branch, which is `main` plus everything AI.
+**Branch:** `main-with-ai-features`. `main` is the same application with none of it.
 **Date:** 2026-08-27
 **Location:** `~/Projects/omabook`
 
-Sections §5.4 to §5.8, §6.2 and §7.4 describe features this branch removes.
-They are kept as stubs rather than deleted so the numbering — which code
-comments cite as `SPEC §x` — still means the same thing on both branches.
+Sections §5.4 to §5.8, §6.2 and §7.4 are where this branch differs. On `main` they
+are stubs, so that the numbering means the same thing on both.
 
 Section numbers are load-bearing: code comments cite them as `SPEC §x`, so a
 section is renumbered only when its `SPEC §x` citations are updated with it.
@@ -32,8 +29,7 @@ left running.
 - Tracks reading progress and completion, and keeps an ordered reading queue.
 - Holds highlights and notes, anchored to the passage they came from.
 
-Single user, single machine, and **no network unless asked for** (§5.14) — no model, no speech
-service, no metadata lookup. A headless `omabook serve` mode for reading on a
+Single user, single machine, and **no network unless asked for** (§5.5, §5.14). A headless `omabook serve` mode for reading on a
 tablet or phone is deliberately deferred (§6.3).
 
 ---
@@ -432,16 +428,30 @@ abandoned session's audio resurfacing, and the Kokoro and `qt6-speech` backends
 behind them. `qt6-multimedia`, `qt6-multimedia-ffmpeg` and `qt6-speech` left the
 dependency list with it.
 
-### 5.5 What AI work may run unattended
+### 5.5 The AI switches, and whose key it is
 
-**Removed on this branch.** It lives on `main-with-ai-features`, unchanged and
-working; the section number is kept so that the `SPEC §x` references in code
-and in the other branch's history still resolve.
+**One switch for all of it, off by default, and one for each feature under it.**
+`AiFeatures` (`src/core/ai/features.h`) is the list and the only place the question
+is answered. Features ask `AiSettings::allows()` in C++ before anything is sent; the
+button that is not there is a courtesy. Turning the top switch off keeps the choices
+below it.
 
-The rule it enforced — *background work never uses a remote provider* — has no
-subject here: nothing runs in the background and nothing is remote. It is worth
-knowing it existed, because it is the reason the AC-power detection in
-`core/ai/power.cpp` existed too, and why both are gone rather than one.
+**The reader brings their own key**, kept in `keys.json` with the others (§5.14),
+never in the database. Providers are a list (`AiProviders`) with one entry,
+OpenRouter, which carries most models there are, for text and for embeddings. Any
+other that speaks `/chat/completions` and `/embeddings` is one more entry. An earlier
+version of this branch ran on Ollama, with Anthropic beside it; both went when the key
+became the reader's own.
+
+**The rule about money:** a feature that waits to be asked is on once AI is; one that
+sends anything by itself starts off, and says so beside its switch. This replaces the
+older rule that background work never uses a remote provider, which made sense when
+there was a local one.
+
+Settings shows what the chosen models cost, from the provider's public list. Text
+sent to a model is private reading: who may keep it is settled in the OpenRouter
+account, and Settings says that too. Answers are shown as plain text, never as
+Markdown, because an image in Markdown is a request to somebody's server.
 
 ### 5.6 Page summarization
 
@@ -645,10 +655,7 @@ login.
 
 ### 6.2 Local AI services
 
-**Removed on this branch.** There are no services, local or otherwise: no
-Ollama, no Kokoro container, no `compose.yml`. Nothing this application does
-requires anything else to be running, which was the direction §6.1 was already
-pointing.
+**None are needed.** The models are the provider's (§5.5), and Ollama is gone.
 
 ### 6.3 The deferred `omabook serve` mode
 
@@ -712,8 +719,8 @@ The `readerReady()` handshake is not negotiable (§5.3).
 
 ### 7.4 Local LLM disappointment
 
-**Not a risk on this branch** — there is no model. Retained as a number so §7.5
-keeps its own.
+Gone with the local model. What replaces it is a model the reader picks and pays
+for; every answer that has to be parsed is parsed leniently and checked (§5.5).
 
 ### 7.5 Distribution reality
 
@@ -754,7 +761,7 @@ signal-slot boundary is undefined.
 
 ## 9. Scope
 
-**This branch is the full product minus everything in §5.4 to §5.8**:
+**This branch is the full product:** what `main` has, and §5.4 to §5.8. That is
 import through metadata and offline classification; library browse, filter,
 search, categories and tags; the reader for EPUB, PDF and converted MOBI;
 progress, completion and the reading queue; highlights and notes.
@@ -767,9 +774,5 @@ and the AUR; backup layer 1; and a handler for the bare file path that
 **Deferred, deliberately:** `omabook backup` layer 2; `omabook serve` and the
 PWA; audiobooks; OCR.
 
-**Not coming back here.** The assistant, summaries, question answering, reading
-aloud and everything that talks to a model or a speech service live on
-`main-with-ai-features`. This branch is not a build flag or a runtime toggle —
-the code is gone, the dependencies are gone, and migration 006 has dropped the
-tables. A feature here that wants a network request has to be opt-in, act only when
-asked, and say what it sends (§5.14 is the model).
+A feature that wants a network request has to be opt-in, act only when asked, and
+say what it sends (§5.14 is the model). The AI ones share one switch (§5.5).
