@@ -86,7 +86,11 @@ authors, series and the rest there, file it under a category, add and remove
 tags, mark it finished or set it aside, or archive it: an archived book leaves
 every list but **Archived**, and loses nothing.
 
-Drag a cover onto a category or tag in the sidebar to file it there. Right click
+**Shelves** gather books across categories. One filled by hand takes whatever you
+drag onto it; one filled by a rule (unread, rated four or more, added this month,
+missing details) keeps itself up to date. The **+** beside *Shelves* makes one.
+
+Drag a cover onto a shelf, category or tag in the sidebar to file it there. Right click
 one to rename or delete it; renaming onto a name already in use merges the two.
 
 With **Settings → Online book details** switched on, the page can also look the

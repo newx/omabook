@@ -126,6 +126,7 @@ struct BookDetails {
     QString series;
     std::optional<double> seriesIndex;
     qint64 pageCount = 0; // 0 = unknown
+    int rating = 0;       // 1-5; 0 = unrated
     QString categoryName;
     QString startedAt;
     QString completedAt;

@@ -233,6 +233,31 @@ FocusScope {
                         onPicked: (value) => page.details.setStatus(value)
                     }
 
+                    Row {
+                        visible: !page.editing
+                        spacing: 2
+                        Repeater {
+                            model: 5
+                            delegate: Label {
+                                id: star
+                                required property int index
+                                readonly property bool on: index < (page.book.rating || 0)
+                                text: on ? "★" : "☆"
+                                color: on ? Theme.accent : Theme.muted
+                                font.pixelSize: 18
+                                HoverHandler { id: starHover; cursorShape: Qt.PointingHandCursor }
+                                // The current rating again takes it off.
+                                PressArea {
+                                    onClicked: page.details.setRating(
+                                        page.book.rating === star.index + 1 ? 0 : star.index + 1)
+                                }
+                                ToolTip.visible: starHover.hovered
+                                ToolTip.delay: 400
+                                ToolTip.text: "Rate " + (star.index + 1)
+                            }
+                        }
+                    }
+
                     GridLayout {
                         visible: page.editing
                         Layout.fillWidth: true
@@ -287,6 +312,29 @@ FocusScope {
                         Connections {
                             target: page.details
                             function onChanged() { categoryField.text = page.book.category || "" }
+                        }
+                    }
+
+                    Heading { text: "SHELVES" }
+                    Flow {
+                        Layout.fillWidth: true
+                        spacing: 6
+                        Repeater {
+                            model: page.details ? page.details.shelves : []
+                            delegate: Chip {
+                                required property var modelData
+                                text: modelData.name
+                                onClicked: page.filterPicked("shelf:" + modelData.id)
+                                onRemoved: page.details.removeFromShelf(modelData.id)
+                            }
+                        }
+                        Field {
+                            id: shelfField
+                            width: 160
+                            implicitHeight: 24
+                            placeholderText: "Add to a shelf"
+                            suggestions: page.details ? page.details.all_shelves : []
+                            onCommitted: (name) => { page.details.addToShelf(name); shelfField.text = "" }
                         }
                     }
 

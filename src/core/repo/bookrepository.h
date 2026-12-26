@@ -15,7 +15,7 @@
 // do not. A C++ enum cannot carry a payload, so this is a small struct instead
 // -- `id` is meaningful only for those two.
 struct LibraryFilter {
-    enum class Kind { All, Favorites, Reading, Queue, Completed, Archived, Category, Tag };
+    enum class Kind { All, Favorites, Reading, Queue, Completed, Archived, Category, Tag, Shelf };
 
     Kind kind = Kind::All;
     qint64 id = 0;
@@ -28,6 +28,7 @@ struct LibraryFilter {
     static LibraryFilter archived() { return LibraryFilter{Kind::Archived, 0}; }
     static LibraryFilter category(qint64 categoryId) { return LibraryFilter{Kind::Category, categoryId}; }
     static LibraryFilter tag(qint64 tagId) { return LibraryFilter{Kind::Tag, tagId}; }
+    static LibraryFilter shelf(qint64 shelfId) { return LibraryFilter{Kind::Shelf, shelfId}; }
 };
 
 // How a library listing is ordered.
@@ -121,6 +122,9 @@ public:
     // it out of the queue; going back to unread forgets the reading dates but
     // keeps the position, so "read again" does not lose the place.
     Result<void> setStatus(qint64 bookId, BookStatus status);
+
+    // One to five, or zero to take the rating off.
+    Result<void> setRating(qint64 bookId, int rating);
 
     // Hide a book from every listing except Archived, or bring it back.
     // Nothing about it is lost, and re-importing its folder leaves it hidden.

@@ -28,6 +28,9 @@ ColumnLayout {
     property bool editable: false
     signal editRequested(string filter, string name)
     signal bookDropped(string filter, int bookId)
+    /// Offers a "+" on the heading, for a group that is made by hand.
+    property bool addable: false
+    signal addRequested()
 
     spacing: 0
 
@@ -38,9 +41,9 @@ ColumnLayout {
         Layout.preferredHeight: 22
 
         HoverHandler { id: hover; enabled: section.collapsible }
-        TapHandler {
+        PressArea {
             enabled: section.collapsible
-            onTapped: section.expanded = !section.expanded
+            onClicked: section.expanded = !section.expanded
         }
 
         Label {
@@ -71,10 +74,25 @@ ColumnLayout {
             anchors.right: parent.right
             anchors.rightMargin: Theme.pad
             anchors.verticalCenter: parent.verticalCenter
-            visible: section.collapsible && section.entries.length > 0
+            visible: section.collapsible && section.entries.length > 0 && !section.addable
             text: section.entries.length
             color: Theme.muted
             font.pixelSize: 10
+        }
+
+        Label {
+            anchors.right: parent.right
+            anchors.rightMargin: Theme.pad
+            anchors.verticalCenter: parent.verticalCenter
+            visible: section.addable
+            text: "+"
+            color: addHover.hovered ? Theme.text : Theme.muted
+            font.pixelSize: 15
+            HoverHandler { id: addHover; margin: 6; cursorShape: Qt.PointingHandCursor }
+            PressArea {
+                anchors.margins: -6
+                onClicked: section.addRequested()
+            }
         }
     }
 
@@ -107,7 +125,8 @@ ColumnLayout {
             selected: section.current === section.prefix + modelData.id
             focused: section.focusedIndex === section.baseIndex + index
             onClicked: section.picked(section.prefix + modelData.id)
-            droppable: section.editable
+            // A smart shelf fills itself; nothing can be put on it.
+            droppable: section.editable && !modelData.smart
             onMenuRequested: if (section.editable) section.editRequested(section.prefix + modelData.id, modelData.name)
             onBookDropped: (bookId) => section.bookDropped(section.prefix + modelData.id, bookId)
         }

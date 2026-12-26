@@ -404,7 +404,8 @@ In rough order of value.
 - [x] Manual tag and category editing, a page per book, mark finished, archive
 - [x] Arrow left/right for previous/next page
 - [ ] Match the active Omarchy theme's accent beyond dark/light
-- [ ] Reading statistics; smart shelves
+- [x] Shelves, by hand and by rule; star ratings
+- [ ] Reading statistics
 - [ ] Propose `omabook` for the `[omarchy]` repository once it has users (§7.5)
 
 ## Deferred, deliberately (§9)

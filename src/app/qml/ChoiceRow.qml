@@ -34,7 +34,7 @@ Row {
                 border.color: option.on ? Theme.accent : Theme.border
             }
             HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
-            TapHandler { onTapped: if (choices.enabled) choices.picked(option.modelData.value) }
+            PressArea { onClicked: choices.picked(option.modelData.value) }
 
             Label {
                 id: label

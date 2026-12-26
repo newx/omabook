@@ -78,7 +78,7 @@ Item {
                 color: row.here ? Theme.selected : hover.hovered ? Theme.surfaceHover : "transparent"
             }
             HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
-            TapHandler { onTapped: if (row.modelData.href !== "") panel.picked(row.modelData.href) }
+            PressArea { onClicked: if (row.modelData.href !== "") panel.picked(row.modelData.href) }
 
             Label {
                 id: label

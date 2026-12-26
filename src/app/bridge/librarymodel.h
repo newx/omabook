@@ -70,7 +70,7 @@ public:
 
     // Change which slice of the library is shown, then reload. Accepts
     // "all", "favorites", "reading", "queue", "completed", "archived",
-    // "category:<id>" or "tag:<id>". Clears any active search, otherwise the click would
+    // "category:<id>", "tag:<id>" or "shelf:<id>". Clears any active search, otherwise the click would
     // appear to do nothing.
     Q_INVOKABLE void setFilterAndReload(const QString &filter);
 

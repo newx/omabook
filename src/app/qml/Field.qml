@@ -50,6 +50,7 @@ TextField {
         visible: field.matches.length > 0
 
         background: Rectangle {
+            PressArea { }
             color: Theme.surface
             border.width: 1
             border.color: Theme.border
@@ -71,8 +72,8 @@ TextField {
                         color: hover.hovered ? Theme.surfaceHover : "transparent"
                     }
                     HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
-                    TapHandler {
-                        onTapped: {
+                    PressArea {
+                        onClicked: {
                             var picked = option.modelData
                             field.text = picked
                             field.committed(picked)

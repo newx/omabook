@@ -24,12 +24,7 @@ Popup {
     padding: Theme.pad
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
 
-    background: Rectangle {
-        color: Theme.background
-        border.width: 1
-        border.color: Theme.border
-        radius: Theme.radius
-    }
+    background: PopupPanel { }
 
     function show(name) {
         field.text = name || ""

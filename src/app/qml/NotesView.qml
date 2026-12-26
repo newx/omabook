@@ -53,7 +53,7 @@ Item {
             border.color: Theme.cardBorder
 
             HoverHandler { id: rowHover }
-            TapHandler { onTapped: view.openBook(model.bookId, model.cfi) }
+            PressArea { onClicked: view.openBook(model.bookId, model.cfi) }
 
             ColumnLayout {
                 id: content

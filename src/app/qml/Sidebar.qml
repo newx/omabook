@@ -3,7 +3,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import com.omabook.app
 
-// MAIN, then collapsible CATEGORIES and TAGS.
+// MAIN, then collapsible SHELVES, CATEGORIES and TAGS.
 FocusScope {
     id: sidebar
 
@@ -16,6 +16,7 @@ FocusScope {
     signal importRequested()
     signal editRequested(string filter, string name)
     signal bookDropped(string filter, int bookId)
+    signal newShelfRequested()
     signal searched(string query)
     /// Escape while a row has keyboard focus, as opposed to the search field,
     /// which already handles its own Escape. Main.qml owns `library`, so it is
@@ -31,8 +32,8 @@ FocusScope {
 
     activeFocusOnTab: true
 
-    // Every row in the sidebar, MAIN then Import then CATEGORIES then TAGS, as
-    // one flat list. Three Repeaters build the visible rows, but keyboard
+    // Every row in the sidebar, MAIN then Import, SHELVES, CATEGORIES and TAGS,
+    // as one flat list. Four Repeaters build the visible rows, but keyboard
     // navigation needs a single index across all of them, so it is computed
     // here once rather than re-derived in each section.
     readonly property var mainEntries: allMainEntries.filter((e) => e.id !== "archived" || e.count > 0)
@@ -47,11 +48,13 @@ FocusScope {
         { id: "archived",  name: "Archived",      icon: Icons.archive,  count: sidebar.model ? sidebar.model.count_archived : 0 },
         { id: "settings",  name: "Settings",      icon: Icons.sliders }
     ]
+    readonly property var shelfEntries: sidebar.parseList(sidebar.model ? sidebar.model.shelves_json : "[]")
     readonly property var categoryEntries: sidebar.parseList(sidebar.model ? sidebar.model.categories_json : "[]")
     readonly property var tagEntries: sidebar.parseList(sidebar.model ? sidebar.model.tags_json : "[]")
 
     readonly property int importIndex: mainEntries.length
-    readonly property int categoriesBaseIndex: importIndex + 1
+    readonly property int shelvesBaseIndex: importIndex + 1
+    readonly property int categoriesBaseIndex: shelvesBaseIndex + shelfEntries.length
     readonly property int tagsBaseIndex: categoriesBaseIndex + categoryEntries.length
     readonly property int rowCount: tagsBaseIndex + tagEntries.length
 
@@ -84,6 +87,7 @@ FocusScope {
         if (idx < 0 || idx >= rowCount) return ""
         if (idx < mainEntries.length) return mainEntries[idx].id
         if (idx === importIndex) return ""
+        if (idx < categoriesBaseIndex) return "shelf:" + shelfEntries[idx - shelvesBaseIndex].id
         if (idx < tagsBaseIndex) return "category:" + categoryEntries[idx - categoriesBaseIndex].id
         return "tag:" + tagEntries[idx - tagsBaseIndex].id
     }
@@ -203,6 +207,23 @@ FocusScope {
                     focused: sidebar.focusedIndex === sidebar.importIndex
                     onClicked: if (!sidebar.busy) sidebar.importRequested()
                 }
+            }
+
+            SidebarSection {
+                Layout.fillWidth: true
+                title: "SHELVES"
+                entries: sidebar.shelfEntries
+                prefix: "shelf:"
+                current: sidebar.current
+                emptyNote: "none yet, + makes one"
+                focusedIndex: sidebar.focusedIndex
+                baseIndex: sidebar.shelvesBaseIndex
+                onPicked: (filter) => sidebar.pick(filter)
+                addable: true
+                onAddRequested: sidebar.newShelfRequested()
+                editable: true
+                onEditRequested: (filter, name) => sidebar.editRequested(filter, name)
+                onBookDropped: (filter, bookId) => sidebar.bookDropped(filter, bookId)
             }
 
             SidebarSection {

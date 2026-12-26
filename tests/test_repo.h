@@ -13,6 +13,7 @@
 #include "core/repo/bookrepository.h"
 #include "core/repo/noterepository.h"
 #include "core/repo/settingsrepository.h"
+#include "core/repo/shelfrepository.h"
 #include "core/repo/taxonomy.h"
 #include "core/result.h"
 
@@ -144,6 +145,78 @@ private slots:
         QVERIFY(categories.remove(fiction).isOk());
         QCOMPARE(books.count().value(), qint64(2));
         QCOMPARE(books.find(a).value()->categoryId, qint64(0));
+    }
+
+    // --- Shelves -----------------------------------------------------------
+
+    void aManualShelfHoldsWhatIsPutOnIt() {
+        auto db = Database::openForTest();
+        BookRepository books(db->connection());
+        ShelfRepository shelves(db->connection());
+        const qint64 a = books.insert(makeBook(QStringLiteral("A"), QStringLiteral("/a"), QStringLiteral("a"))).value();
+        const qint64 b = books.insert(makeBook(QStringLiteral("B"), QStringLiteral("/b"), QStringLiteral("b"))).value();
+        const qint64 id = shelves.create(QStringLiteral(" Beach "), std::nullopt).value();
+        QVERIFY(shelves.addBook(id, a).isOk());
+        QVERIFY(shelves.addBook(id, a).isOk());
+        QVERIFY(shelves.addBook(id, b).isOk());
+
+        QCOMPARE(books.list(LibraryFilter::shelf(id), BookSort::Title).value().size(), 2);
+        QCOMPARE(shelves.forBook(a).value().first().name, QStringLiteral("Beach"));
+        QVERIFY(books.setArchived(b, true).isOk());
+        QCOMPARE(books.list(LibraryFilter::shelf(id), BookSort::Title).value().size(), 1);
+        QCOMPARE(shelves.list().value().first().bookCount, qint64(1));
+
+        const Result<qint64> again = shelves.create(QStringLiteral("BEACH"), std::nullopt);
+        QVERIFY(again.isErr());
+        QVERIFY(again.error().message.contains(QStringLiteral("already a shelf")));
+        // Its list would be lost without a word.
+        ShelfRule rule;
+        rule.favorite = true;
+        QVERIFY(shelves.update(id, QStringLiteral("Beach"), rule).isErr());
+
+        QVERIFY(shelves.removeBook(id, a).isOk());
+        QCOMPARE(shelves.forBook(a).value().size(), 0);
+        QVERIFY(shelves.remove(id).isOk());
+        QCOMPARE(books.list(LibraryFilter::shelf(id), BookSort::Title).value().size(), 0);
+        QCOMPARE(books.count().value(), qint64(1)); // b is archived
+    }
+
+    void aSmartShelfFollowsItsBooks() {
+        auto db = Database::openForTest();
+        BookRepository books(db->connection());
+        ShelfRepository shelves(db->connection());
+        TagRepository tags(db->connection());
+        const qint64 a = books.insert(makeBook(QStringLiteral("A"), QStringLiteral("/a"), QStringLiteral("a"))).value();
+        books.insert(makeBook(QStringLiteral("B"), QStringLiteral("/b"), QStringLiteral("b")));
+        const qint64 tag = tags.ensure(QStringLiteral("Sea")).value();
+        tags.attach(a, tag, QStringLiteral("manual"));
+
+        QVERIFY(shelves.create(QStringLiteral("Nothing asked"), ShelfRule()).isErr());
+
+        // Every condition at once, so each one's SQL and binding is exercised.
+        ShelfRule rule;
+        rule.status = BookStatus::Unread;
+        rule.format = BookFormat::Epub;
+        rule.favorite = true;
+        rule.missingDetails = true;
+        rule.ratingMin = 4;
+        rule.addedWithinDays = 7;
+        rule.tagId = tag;
+        const qint64 id = shelves.create(QStringLiteral("Gems"), rule).value();
+        QCOMPARE(shelves.list().value().first().bookCount, qint64(0));
+
+        QVERIFY(books.setRating(a, 4).isOk());
+        QVERIFY(books.toggleFavorite(a).isOk());
+        QCOMPARE(books.list(LibraryFilter::shelf(id), BookSort::Title).value().size(), 1);
+        QCOMPARE(shelves.list().value().first().bookCount, qint64(1));
+        QVERIFY(books.setRating(a, 3).isOk());
+        QCOMPARE(books.list(LibraryFilter::shelf(id), BookSort::Title).value().size(), 0);
+
+        QVERIFY(shelves.addBook(id, a).isErr());
+        const ShelfRule read = *shelves.find(id).value()->rule;
+        QCOMPARE(read.toJson(), rule.toJson());
+        QVERIFY(ShelfRule::fromJson(QStringLiteral("{\"status\":\"lost\"}")).isErr());
+        QVERIFY(ShelfRule::fromJson(QStringLiteral("nonsense")).isErr());
     }
 
     // --- ReaderAppearance ------------------------------------------------
