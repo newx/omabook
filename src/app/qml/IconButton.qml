@@ -24,7 +24,7 @@ Item {
         color: hover.hovered ? Theme.surfaceHover : "transparent"
 
         HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
-        TapHandler { onTapped: button.clicked() }
+        PressArea { onClicked: button.clicked() }
 
         VectorIcon {
             anchors.centerIn: parent

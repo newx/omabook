@@ -3,6 +3,7 @@
 #include "core/db/database.h"
 #include "core/import/covers.h"
 #include "core/repo/bookrepository.h"
+#include "core/repo/shelfrepository.h"
 #include "core/repo/taxonomy.h"
 
 #include <QFileInfo>
@@ -29,6 +30,8 @@ void BookDetailsModel::load(qint64 bookId) {
     m_bookId = bookId;
     m_book.clear();
     m_tags.clear();
+    m_shelves.clear();
+    m_allShelves.clear();
 
     QSqlDatabase &db = Database::forCurrentThread().connection();
     const BookRepository books(db);
@@ -59,6 +62,7 @@ void BookDetailsModel::load(qint64 bookId) {
         { key("series"), details.series },
         { key("series_index"), details.seriesIndex.has_value() ? QString::number(*details.seriesIndex) : QString() },
         { key("pages"), details.pageCount },
+        { key("rating"), details.rating },
         { key("format"), toString(book.format) },
         { key("path"), book.sourcePath },
         { key("file_exists"), QFileInfo::exists(book.readablePath()) },
@@ -84,6 +88,19 @@ void BookDetailsModel::load(qint64 bookId) {
     }
     const Result<QStringList> tagNames = tags.names();
     m_allTags = tagNames.isOk() ? tagNames.value() : QStringList();
+    const ShelfRepository shelves(db);
+    const Result<QList<Shelf>> holding = shelves.forBook(bookId);
+    if (holding.isOk()) {
+        for (const Shelf &shelf : holding.value())
+            m_shelves.append(QVariantMap { { key("id"), shelf.id }, { key("name"), shelf.name } });
+    }
+    const Result<QList<Shelf>> everyShelf = shelves.list();
+    if (everyShelf.isOk()) {
+        for (const Shelf &shelf : everyShelf.value()) {
+            if (!shelf.isSmart())
+                m_allShelves.append(shelf.name);
+        }
+    }
     const Result<QStringList> categoryNames = CategoryRepository(db).names();
     m_allCategories = categoryNames.isOk() ? categoryNames.value() : QStringList();
 
@@ -151,6 +168,46 @@ void BookDetailsModel::removeTag(qint64 tagId) {
     const Result<void> detached =
         TagRepository(Database::forCurrentThread().connection()).detach(m_bookId, tagId);
     finish(detached.isErr() ? detached.error().message : QString());
+}
+
+void BookDetailsModel::addToShelf(const QString &name) {
+    const QString wanted = name.simplified();
+    if (wanted.isEmpty())
+        return;
+
+    ShelfRepository shelves(Database::forCurrentThread().connection());
+    const Result<QList<Shelf>> all = shelves.list();
+    if (all.isErr()) {
+        finish(all.error().message);
+        return;
+    }
+    qint64 id = 0;
+    for (const Shelf &shelf : all.value()) {
+        if (shelf.name.compare(wanted, Qt::CaseInsensitive) == 0)
+            id = shelf.id;
+    }
+    if (id == 0) {
+        const Result<qint64> created = shelves.create(wanted, std::nullopt);
+        if (created.isErr()) {
+            finish(created.error().message);
+            return;
+        }
+        id = created.value();
+    }
+    const Result<void> added = shelves.addBook(id, m_bookId);
+    finish(added.isErr() ? added.error().message : QString());
+}
+
+void BookDetailsModel::removeFromShelf(qint64 shelfId) {
+    const Result<void> removed =
+        ShelfRepository(Database::forCurrentThread().connection()).removeBook(shelfId, m_bookId);
+    finish(removed.isErr() ? removed.error().message : QString());
+}
+
+void BookDetailsModel::setRating(int rating) {
+    const Result<void> set =
+        BookRepository(Database::forCurrentThread().connection()).setRating(m_bookId, rating);
+    finish(set.isErr() ? set.error().message : QString());
 }
 
 void BookDetailsModel::setStatus(const QString &status) {

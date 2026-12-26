@@ -42,6 +42,12 @@ LibraryFilter parseFilter(const QString &text) {
         if (ok)
             return LibraryFilter::tag(id);
     }
+    if (text.startsWith(QStringLiteral("shelf:"))) {
+        bool ok = false;
+        const qint64 id = text.mid(6).toLongLong(&ok);
+        if (ok)
+            return LibraryFilter::shelf(id);
+    }
     return LibraryFilter::all();
 }
 

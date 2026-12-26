@@ -20,12 +20,7 @@ Rectangle {
     border.color: Theme.border
 
     HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
-    // Not over the cross, or taking a tag off would also follow it.
-    TapHandler {
-        onTapped: (point) => {
-            if (!chip.removable || point.position.x < cross.x) chip.clicked()
-        }
-    }
+    PressArea { onClicked: chip.clicked() }
 
     Label {
         id: label
@@ -36,7 +31,6 @@ Rectangle {
     }
 
     Item {
-        id: cross
         visible: chip.removable
         anchors { right: parent.right; top: parent.top; bottom: parent.bottom }
         width: 22
@@ -47,6 +41,6 @@ Rectangle {
             font.pixelSize: 13
         }
         HoverHandler { id: crossHover }
-        TapHandler { onTapped: chip.removed() }
+        PressArea { onClicked: chip.removed() }
     }
 }

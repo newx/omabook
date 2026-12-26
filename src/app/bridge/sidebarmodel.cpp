@@ -2,6 +2,7 @@
 
 #include "core/db/database.h"
 #include "core/repo/bookrepository.h"
+#include "core/repo/shelfrepository.h"
 #include "core/repo/taxonomy.h"
 
 #include <QJsonArray>
@@ -20,6 +21,19 @@ QString toJson(const QList<TaxonomyEntry> &entries) {
         item.insert(QStringLiteral("name"), entry.name);
         item.insert(QStringLiteral("count"), entry.bookCount);
         items.append(item);
+    }
+    return QString::fromUtf8(QJsonDocument(items).toJson(QJsonDocument::Compact));
+}
+
+QString toJson(const QList<Shelf> &shelves) {
+    QJsonArray items;
+    for (const Shelf &shelf : shelves) {
+        items.append(QJsonObject {
+            { QStringLiteral("id"), shelf.id },
+            { QStringLiteral("name"), shelf.name },
+            { QStringLiteral("count"), shelf.bookCount },
+            { QStringLiteral("smart"), shelf.isSmart() },
+        });
     }
     return QString::fromUtf8(QJsonDocument(items).toJson(QJsonDocument::Compact));
 }
@@ -54,6 +68,14 @@ void SidebarModel::reload() {
         emit countArchivedChanged();
     }
     setCategoriesJson(categories.isOk() ? toJson(categories.value()) : QStringLiteral("[]"));
+    const Result<QList<Shelf>> shelves = ShelfRepository(db).list();
+    if (shelves.isErr())
+        qWarning("could not read shelves: %s", qUtf8Printable(shelves.error().message));
+    const QString shelvesJson = shelves.isOk() ? toJson(shelves.value()) : QStringLiteral("[]");
+    if (m_shelvesJson != shelvesJson) {
+        m_shelvesJson = shelvesJson;
+        emit shelvesJsonChanged();
+    }
     setTagsJson(tags.isOk() ? toJson(tags.value()) : QStringLiteral("[]"));
 }
 
@@ -84,6 +106,8 @@ QString SidebarModel::removeEntry(const QString &filter) {
         return messageOf(CategoryRepository(db).remove(id));
     if (const qint64 id = idAfter(filter, QStringLiteral("tag:")))
         return messageOf(TagRepository(db).remove(id));
+    if (const qint64 id = idAfter(filter, QStringLiteral("shelf:")))
+        return messageOf(ShelfRepository(db).remove(id));
     return QStringLiteral("That cannot be deleted.");
 }
 
@@ -93,7 +117,42 @@ QString SidebarModel::assignBook(const QString &filter, qint64 bookId) {
         return messageOf(CategoryRepository(db).assign(bookId, id));
     if (const qint64 id = idAfter(filter, QStringLiteral("tag:")))
         return messageOf(TagRepository(db).attach(bookId, id, QStringLiteral("manual")));
+    if (const qint64 id = idAfter(filter, QStringLiteral("shelf:")))
+        return messageOf(ShelfRepository(db).addBook(id, bookId));
     return QStringLiteral("A book cannot be dropped there.");
+}
+
+QVariantMap SidebarModel::shelf(qint64 id) const {
+    const auto found = ShelfRepository(Database::forCurrentThread().connection()).find(id);
+    if (found.isErr() || !found.value().has_value())
+        return { { QStringLiteral("name"), QString() }, { QStringLiteral("smart"), false },
+                 { QStringLiteral("rule"), QVariantMap() } };
+    const Shelf &shelf = *found.value();
+    const QVariantMap rule = shelf.isSmart()
+        ? QJsonDocument::fromJson(shelf.rule->toJson().toUtf8()).object().toVariantMap() : QVariantMap();
+    return { { QStringLiteral("name"), shelf.name }, { QStringLiteral("smart"), shelf.isSmart() },
+             { QStringLiteral("rule"), rule } };
+}
+
+QVariantMap SidebarModel::saveShelf(qint64 id, const QString &name, bool smart, const QVariantMap &rule) {
+    const auto answer = [](qint64 shelfId, const QString &error) {
+        return QVariantMap { { QStringLiteral("id"), shelfId }, { QStringLiteral("error"), error } };
+    };
+
+    std::optional<ShelfRule> parsed;
+    if (smart) {
+        const Result<ShelfRule> read = ShelfRule::fromJson(
+            QString::fromUtf8(QJsonDocument(QJsonObject::fromVariantMap(rule)).toJson()));
+        if (read.isErr())
+            return answer(0, read.error().message);
+        parsed = read.value();
+    }
+
+    ShelfRepository shelves(Database::forCurrentThread().connection());
+    if (id > 0)
+        return answer(id, messageOf(shelves.update(id, name, parsed)));
+    const Result<qint64> created = shelves.create(name, parsed);
+    return created.isErr() ? answer(0, created.error().message) : answer(created.value(), QString());
 }
 
 void SidebarModel::setCountAll(int count) {

@@ -43,10 +43,7 @@ Item {
         clip: true
 
         HoverHandler { id: hover }
-        // Not over the buttons. A tap handler only watches, so a button's tap
-        // reached the card as well: asking to remove a book also opened it,
-        // behind the question.
-        TapHandler { onTapped: (point) => { if (point.position.y < footer.y) card.opened() } }
+        PressArea { onClicked: card.opened() }
 
         Column {
             anchors.fill: parent
@@ -225,7 +222,6 @@ Item {
         // Footer actions, pinned to the bottom so they line up across the row
         // regardless of how many lines a title takes.
         Row {
-            id: footer
             anchors.left: parent.left
             anchors.bottom: parent.bottom
             anchors.leftMargin: 6

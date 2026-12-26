@@ -1,4 +1,5 @@
 #include "bookrepository.h"
+#include "shelfrepository.h"
 
 #include <QSqlError>
 #include <QSqlQuery>
@@ -34,12 +35,17 @@ QString whereClause(const LibraryFilter &filter) {
     case LibraryFilter::Kind::Tag:
         return QStringLiteral("EXISTS (SELECT 1 FROM book_tags bt "
                                "WHERE bt.book_id = b.id AND bt.tag_id = :filterId)");
+    case LibraryFilter::Kind::Shelf:
+        // The hand-made kind. A smart shelf's rule replaces this in list().
+        return QStringLiteral("EXISTS (SELECT 1 FROM shelf_items si "
+                               "WHERE si.book_id = b.id AND si.shelf_id = :filterId)");
     }
     Q_UNREACHABLE_RETURN(QString());
 }
 
 bool filterHasParam(const LibraryFilter &filter) {
-    return filter.kind == LibraryFilter::Kind::Category || filter.kind == LibraryFilter::Kind::Tag;
+    return filter.kind == LibraryFilter::Kind::Category || filter.kind == LibraryFilter::Kind::Tag
+        || filter.kind == LibraryFilter::Kind::Shelf;
 }
 
 QString orderClause(BookSort sort) {
@@ -110,11 +116,21 @@ Result<Book> buildBook(const QSqlQuery &query) {
 } // namespace
 
 Result<QList<Book>> BookRepository::list(const LibraryFilter &filter, BookSort sort) const {
+    std::optional<ShelfRule> rule;
+    if (filter.kind == LibraryFilter::Kind::Shelf) {
+        const Result<std::optional<Shelf>> shelf = ShelfRepository(m_db).find(filter.id);
+        if (shelf.isErr())
+            return shelf.error();
+        if (shelf.value().has_value())
+            rule = shelf.value()->rule;
+    }
+
     const QString sql = QStringLiteral("SELECT %1 FROM books b "
                                         "LEFT JOIN reading_progress p ON p.book_id = b.id "
                                         "WHERE b.archived_at IS %4 AND (%2) "
                                         "ORDER BY %3")
-                             .arg(kSelectColumns, whereClause(filter), effectiveOrder(filter, sort),
+                             .arg(kSelectColumns, rule.has_value() ? rule->where() : whereClause(filter),
+                                  effectiveOrder(filter, sort),
                                   filter.kind == LibraryFilter::Kind::Archived
                                       ? QStringLiteral("NOT NULL") : QStringLiteral("NULL"));
 
@@ -123,7 +139,9 @@ Result<QList<Book>> BookRepository::list(const LibraryFilter &filter, BookSort s
         QSqlQuery query(m_db);
         if (!query.prepare(sql))
             return Error::db(query.lastError().text());
-        if (filterHasParam(filter))
+        if (rule.has_value())
+            rule->bind(query);
+        else if (filterHasParam(filter))
             query.bindValue(QStringLiteral(":filterId"), filter.id);
         if (!query.exec())
             return Error::db(query.lastError().text());
@@ -552,7 +570,7 @@ Result<std::optional<BookDetails>> BookRepository::details(qint64 bookId) const 
     QSqlQuery query(m_db);
     if (!query.prepare(QStringLiteral(
             "SELECT b.publisher, b.published_date, b.language, b.isbn13, b.series, b.series_index, "
-            "b.page_count, c.name, b.started_at, b.completed_at, b.archived_at "
+            "b.page_count, c.name, b.started_at, b.completed_at, b.archived_at, b.rating "
             "FROM books b LEFT JOIN categories c ON c.id = b.category_id WHERE b.id = :id")))
         return Error::db(query.lastError().text());
     query.bindValue(QStringLiteral(":id"), bookId);
@@ -573,6 +591,7 @@ Result<std::optional<BookDetails>> BookRepository::details(qint64 bookId) const 
     details.startedAt = query.value(8).toString();
     details.completedAt = query.value(9).toString();
     details.isArchived = !query.value(10).isNull();
+    details.rating = query.value(11).toInt();
     return Result<std::optional<BookDetails>>::ok(details);
 }
 
@@ -647,6 +666,17 @@ Result<void> BookRepository::setStatus(qint64 bookId, BookStatus status) {
 
     if (status == BookStatus::Finished)
         return finishQueued(bookId);
+    return VoidResult::ok();
+}
+
+Result<void> BookRepository::setRating(qint64 bookId, int rating) {
+    QSqlQuery query(m_db);
+    if (!query.prepare(QStringLiteral("UPDATE books SET rating = :rating WHERE id = :id")))
+        return Error::db(query.lastError().text());
+    query.bindValue(QStringLiteral(":id"), bookId);
+    query.bindValue(QStringLiteral(":rating"), rating > 0 ? QVariant(qMin(rating, 5)) : QVariant());
+    if (!query.exec())
+        return Error::db(query.lastError().text());
     return VoidResult::ok();
 }
 

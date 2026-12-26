@@ -537,6 +537,10 @@ that nothing has to be tested against somebody else's server. Keys go through
 The short list of things that will cost you an hour each.
 
 - **An unregistered `.qml` file fails silently.** `app.qrc`. Every time.
+- **`TapHandler` clicks through.** Qt shows a press to every tap handler under
+  the pointer, even once something above has accepted it, so a click in a dialog
+  also opened the book behind it. Use `PressArea`, and `PopupPanel` behind a
+  popup.
 - **A `pragma Singleton` is not resolved by the implicit directory import.**
   Ordinary sibling components are; singletons need `qmlRegisterSingletonType`
   and an `import omabook` line in every file that uses them. The symptom is

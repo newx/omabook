@@ -134,7 +134,8 @@ ApplicationWindow {
     // gives --probe-keys the exact same guarded call to drive, instead of a
     // second copy of the guard that could drift out of sync with the real one.
     readonly property bool librarySafe: !readerLoader.active && !confirmDelete.opened
-                                       && !renameDialog.opened && !window.showingDetails
+                                       && !renameDialog.opened && !shelfDialog.opened
+                                       && !window.showingDetails
     readonly property bool globalShortcutsAllowed: librarySafe && !sidebarView.searchField.hasFocus
 
     /// "s": jump to the sidebar. Returns whether it actually fired, so a
@@ -646,7 +647,12 @@ ApplicationWindow {
             model: sidebarData
             busy: library.busy
             noteCount: notesModel.count
+            onNewShelfRequested: shelfDialog.show(0)
             onEditRequested: (filter, name) => {
+                if (filter.startsWith("shelf:")) {
+                    shelfDialog.show(parseInt(filter.slice(6)))
+                    return
+                }
                 renameDialog.filter = filter
                 renameDialog.heading = filter.startsWith("tag:") ? "Tag" : "Category"
                 renameDialog.hint = "A name that is already in use merges the two. "
@@ -920,6 +926,18 @@ ApplicationWindow {
                 source: "SettingsView.qml"
                 onLoaded: { item.library = library; item.online = online }
             }
+        }
+    }
+
+    ShelfDialog {
+        id: shelfDialog
+        model: sidebarData
+        categories: sidebarView.categoryEntries
+        tags: sidebarView.tagEntries
+        onSaved: (shelfId) => { window.reportSidebar(""); sidebarView.pick("shelf:" + shelfId) }
+        onRemoved: (shelfId) => {
+            window.reportSidebar(sidebarData.removeEntry("shelf:" + shelfId))
+            if (sidebarView.current === "shelf:" + shelfId) sidebarView.pick("all")
         }
     }
 

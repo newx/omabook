@@ -13,6 +13,7 @@
 
 #include <QObject>
 #include <QString>
+#include <QVariantMap>
 
 class SidebarModel : public QObject {
     Q_OBJECT
@@ -27,6 +28,8 @@ class SidebarModel : public QObject {
     Q_PROPERTY(int count_completed READ countCompleted NOTIFY countCompletedChanged)
     Q_PROPERTY(int count_archived READ countArchived NOTIFY countArchivedChanged)
     Q_PROPERTY(QString categories_json READ categoriesJson NOTIFY categoriesJsonChanged)
+    // [{id, name, count, smart}]
+    Q_PROPERTY(QString shelves_json READ shelvesJson NOTIFY shelvesJsonChanged)
     Q_PROPERTY(QString tags_json READ tagsJson NOTIFY tagsJsonChanged)
 
 public:
@@ -39,17 +42,23 @@ public:
     int countCompleted() const { return m_countCompleted; }
     int countArchived() const { return m_countArchived; }
     QString categoriesJson() const { return m_categoriesJson; }
+    QString shelvesJson() const { return m_shelvesJson; }
     QString tagsJson() const { return m_tagsJson; }
 
     // Re-read the counts, categories and tags from the database.
     Q_INVOKABLE void reload();
 
     // Tidy the taxonomy. `filter` is the row's own string, "category:<id>" or
-    // "tag:<id>". Each returns why it was refused, or "".
+    // "tag:<id>", and for removing also "shelf:<id>". Each returns why it was refused, or "".
     Q_INVOKABLE QString renameEntry(const QString &filter, const QString &name);
     Q_INVOKABLE QString removeEntry(const QString &filter);
     // File a book under a row, which is what dropping it there means.
     Q_INVOKABLE QString assignBook(const QString &filter, qint64 bookId);
+
+    // {name, smart, rule}. The rule's keys are ShelfRule's JSON ones.
+    Q_INVOKABLE QVariantMap shelf(qint64 id) const;
+    // Zero makes a new one. Returns {id, error}, one of them empty.
+    Q_INVOKABLE QVariantMap saveShelf(qint64 id, const QString &name, bool smart, const QVariantMap &rule);
 
 signals:
     void countAllChanged();
@@ -60,6 +69,7 @@ signals:
     void countArchivedChanged();
     void categoriesJsonChanged();
     void tagsJsonChanged();
+    void shelvesJsonChanged();
 
 private:
     void setCountAll(int count);
@@ -77,5 +87,6 @@ private:
     int m_countCompleted = 0;
     int m_countArchived = 0;
     QString m_categoriesJson = QStringLiteral("[]");
+    QString m_shelvesJson = QStringLiteral("[]");
     QString m_tagsJson = QStringLiteral("[]");
 };

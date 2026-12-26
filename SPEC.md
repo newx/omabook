@@ -587,6 +587,17 @@ title, first author or ISBN, under the user agent `omabook`.
 **Keys live in `{data dir}/keys.json`, mode 0600, not in the database.** The
 database is what gets backed up and attached to a bug report.
 
+### 5.15 Shelves
+
+One table, two kinds. A shelf with no `rule` holds the books in `shelf_items`; one
+with a rule (`ShelfRule`, stored as JSON) holds whatever matches when it is
+looked at. Nothing is stored for the second kind, so nothing goes stale and there
+is no job to recompute it. Conditions are all required, and a rule with none is
+refused: it would be a second *All*.
+
+A shelf never changes kind. Turning a hand-made list into a rule would throw the
+list away without saying so.
+
 ## 6. Process model, services, and the deferred server
 
 ### 6.1 No daemon, by construction

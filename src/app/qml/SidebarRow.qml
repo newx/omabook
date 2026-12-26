@@ -41,8 +41,10 @@ Item {
         border.color: Theme.accent
 
         HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
-        TapHandler { onTapped: row.clicked() }
-        TapHandler { acceptedButtons: Qt.RightButton; onTapped: row.menuRequested() }
+        PressArea {
+            acceptedButtons: Qt.LeftButton | Qt.RightButton
+            onClicked: (mouse) => mouse.button === Qt.RightButton ? row.menuRequested() : row.clicked()
+        }
         DropArea {
             id: dropArea
             anchors.fill: parent

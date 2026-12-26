@@ -3,6 +3,7 @@ HEADERS += \
     $$PWD/keystore.h \
     $$PWD/noterepository.h \
     $$PWD/settingsrepository.h \
+    $$PWD/shelfrepository.h \
     $$PWD/taxonomy.h
 
 SOURCES += \
@@ -10,4 +11,5 @@ SOURCES += \
     $$PWD/keystore.cpp \
     $$PWD/noterepository.cpp \
     $$PWD/settingsrepository.cpp \
+    $$PWD/shelfrepository.cpp \
     $$PWD/taxonomy.cpp

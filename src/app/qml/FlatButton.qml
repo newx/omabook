@@ -25,7 +25,7 @@ Item {
         opacity: button.enabled ? 1 : 0.45
 
         HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
-        TapHandler { onTapped: if (button.enabled) button.clicked() }
+        PressArea { onClicked: button.clicked() }
 
         Label {
             id: label
