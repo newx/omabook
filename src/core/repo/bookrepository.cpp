@@ -661,6 +661,28 @@ Result<void> BookRepository::setArchived(qint64 bookId, bool archived) {
     return VoidResult::ok();
 }
 
+Result<void> BookRepository::setCover(qint64 bookId, const QString &coverPath) {
+    QSqlQuery query(m_db);
+    if (!query.prepare(QStringLiteral("UPDATE books SET cover_path = :path WHERE id = :id")))
+        return Error::db(query.lastError().text());
+    query.bindValue(QStringLiteral(":id"), bookId);
+    query.bindValue(QStringLiteral(":path"), coverPath);
+    if (!query.exec())
+        return Error::db(query.lastError().text());
+    return VoidResult::ok();
+}
+
+Result<void> BookRepository::setPageCount(qint64 bookId, qint64 pages) {
+    QSqlQuery query(m_db);
+    if (!query.prepare(QStringLiteral("UPDATE books SET page_count = :pages WHERE id = :id")))
+        return Error::db(query.lastError().text());
+    query.bindValue(QStringLiteral(":id"), bookId);
+    query.bindValue(QStringLiteral(":pages"), pages);
+    if (!query.exec())
+        return Error::db(query.lastError().text());
+    return VoidResult::ok();
+}
+
 Result<void> BookRepository::setTextQuality(qint64 bookId, TextQuality quality) {
     QSqlQuery query(m_db);
     if (!query.prepare(QStringLiteral("UPDATE books SET text_quality = :quality WHERE id = :id")))

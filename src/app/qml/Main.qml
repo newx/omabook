@@ -17,6 +17,13 @@ ApplicationWindow {
     SidebarModel { id: sidebarData }
     ThemeModel { id: themeModel }
     NotesModel { id: notesModel }
+    OnlineMetadata {
+        id: online
+        onApplied: (bookId) => {
+            library.reload()
+            if (bookId === bookDetails.book_id) window.refreshDetails()
+        }
+    }
     BookDetailsModel {
         id: bookDetails
         onLibraryChanged: { library.reload(); sidebarData.reload() }
@@ -895,6 +902,7 @@ ApplicationWindow {
                 anchors.fill: parent
                 visible: window.showingDetails
                 details: bookDetails
+                online: online
                 onCloseRequested: window.closeDetails()
                 onReadRequested: (bookId) => readerLoader.open(bookId)
                 onFavoriteToggled: (bookId) => window.toggleFavoriteAndRefreshSidebar(bookId)
@@ -910,7 +918,7 @@ ApplicationWindow {
                 active: window.showingSettings && !window.showingDetails
                 visible: active
                 source: "SettingsView.qml"
-                onLoaded: item.library = library
+                onLoaded: { item.library = library; item.online = online }
             }
         }
     }

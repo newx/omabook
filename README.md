@@ -6,8 +6,9 @@ position, highlights and notes as you go.
 
 **This branch has no AI.** No assistant, no summaries, no question answering, no
 reading aloud, and nothing that talks to a model or a speech service - see
-*AI features branch* below. It reaches the network for nothing at all: the books, the
-database and the covers are local, and it behaves the same with the cable out.
+*AI features branch* below. The books, the database and the covers are
+local, and out of the box it reaches the network for nothing at all. The one
+thing that can is looking a book up online, which is off until you switch it on.
 
 ![The library, a grid of book covers](docs/screenshots/library.png)
 
@@ -87,6 +88,11 @@ every list but **Archived**, and loses nothing.
 
 Drag a cover onto a category or tag in the sidebar to file it there. Right click
 one to rename or delete it; renaming onto a name already in use merges the two.
+
+With **Settings → Online book details** switched on, the page can also look the
+book up in Open Library, and in Google Books if you give it a key: fill in the
+blanks, replace everything, or take only the cover. Settings can do the same for
+the whole library, from matches that leave no doubt.
 
 Search is full text over title, authors, description, series and publisher,
 matching as you type, so "mob" finds *Moby-Dick* before the word is finished.

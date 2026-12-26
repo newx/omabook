@@ -32,7 +32,7 @@ left running.
 - Tracks reading progress and completion, and keeps an ordered reading queue.
 - Holds highlights and notes, anchored to the passage they came from.
 
-Single user, single machine, and **no network at all** — no model, no speech
+Single user, single machine, and **no network unless asked for** (§5.14) — no model, no speech
 service, no metadata lookup. A headless `omabook serve` mode for reading on a
 tablet or phone is deliberately deferred (§6.3).
 
@@ -567,6 +567,26 @@ Recorded because each is deliberate and none is self-evident:
 
 ---
 
+### 5.14 Online book details
+
+Off by default (`online_metadata` in `settings`), and never on its own
+initiative: a request follows a click. What leaves the machine is one book's
+title, first author or ISBN, under the user agent `omabook`.
+
+- **Open Library** needs no key. Its search answers with *works*, whose ISBN,
+  publisher and language lists cover every edition ever printed, so those three
+  are used only when the list has exactly one entry.
+- **Google Books** needs one: its anonymous quota is zero. The key travels in a
+  header, never the address.
+- Filling the whole library uses only a match with the same main title and an
+  author in common, only fills blanks, goes one book a second, and stops at the
+  first network error.
+- A replaced cover gets a file name of its own. Covers are otherwise named by the
+  book's hash and never rewritten, so the old name would keep the old picture.
+
+**Keys live in `{data dir}/keys.json`, mode 0600, not in the database.** The
+database is what gets backed up and attached to a bug report.
+
 ## 6. Process model, services, and the deferred server
 
 ### 6.1 No daemon, by construction
@@ -691,7 +711,7 @@ search, categories and tags; the reader for EPUB, PDF and converted MOBI;
 progress, completion and the reading queue; highlights and notes.
 
 **Still outstanding:** MPRIS is gone with the thing
-that would have published it; live text-scale following; online metadata providers; packaging
+that would have published it; live text-scale following; packaging
 and the AUR; backup layer 1; and a handler for the bare file path that
 `Exec=omabook %f` passes.
 
@@ -702,5 +722,5 @@ PWA; OPDS and device sync; audiobooks; OCR.
 aloud and everything that talks to a model or a speech service live on
 `main-with-ai-features`. This branch is not a build flag or a runtime toggle —
 the code is gone, the dependencies are gone, and migration 006 has dropped the
-tables. If a feature here starts to want a network request, that is the moment
-to ask whether it belongs on the other branch instead.
+tables. A feature here that wants a network request has to be opt-in, act only when
+asked, and say what it sends (§5.14 is the model).

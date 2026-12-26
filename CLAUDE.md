@@ -265,12 +265,10 @@ it cannot own a connection or a session.
 Hashing a file, thumbnailing a cover, a brute-force similarity sweep.
 `QFutureWatcher::finished` fires on the GUI thread.
 
-**3. Network: there is none.** The branch that has an assistant needs a third
-pattern here; this one does not. If that changes, take it from
-`main-with-ai-features` rather than inventing a fourth — `QNetworkAccessManager`
-on the GUI thread for anything a user is waiting on, and a QNAM created *inside*
-a worker thread, blocked on a local `QEventLoop`, for anything running in a
-linear pipeline.
+**3. Network: `QNetworkAccessManager` on the GUI thread** for anything a user is
+waiting on, with a transfer timeout. If something in a linear pipeline ever needs
+the network, create the QNAM *inside* the worker thread and block on a local
+`QEventLoop`.
 
 **Never touch a QObject from the wrong thread.** `QMetaObject::invokeMethod(obj,
 ..., Qt::QueuedConnection)` is the escape hatch when there is no signal to hand.
@@ -517,17 +515,22 @@ crash surfaced months later.
 
 ---
 
-## No network, and no services
+## The network, and services
 
-This branch talks to nothing. There is no model, no speech backend, no metadata
-provider and no telemetry; the books, the database and the covers are all local,
-and the app behaves identically with the cable out. `QNetworkAccessManager` is
-still linked because `QT += network` comes with `sql`, but nothing calls it.
+Out of the box this branch talks to nothing: no model, no speech backend, no
+telemetry, and the app behaves identically with the cable out. The exceptions
+are each switched on by the user in Settings, act only when asked, and are
+listed here:
 
-**If you are about to add something that makes a request, stop and read
-`SPEC.md` §9 first.** The whole point of this branch is that the reduction is
-real rather than a switch, and a feature that quietly reopens a socket undoes
-it.
+- **Online book details** (`src/core/online`, `OnlineMetadata`): SPEC §5.14.
+
+**Adding another means meeting the same bar**: off by default, checked in C++
+rather than by hiding a button, and a sentence in Settings saying what is sent.
+Parsing and URL building go in core as pure functions; the front end makes the
+request. Base addresses are overridable by environment
+(`OMABOOK_OPENLIBRARY_URL`, `OMABOOK_COVERS_URL`, `OMABOOK_GOOGLE_BOOKS_URL`) so
+that nothing has to be tested against somebody else's server. Keys go through
+`KeyStore`, never the settings table.
 
 ## Traps
 

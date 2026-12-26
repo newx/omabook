@@ -8,6 +8,7 @@ FocusScope {
     id: page
 
     property BookDetailsModel details
+    property OnlineMetadata online
     readonly property var book: details ? details.book : ({})
     readonly property bool loaded: details !== null && details.book_id > 0
     property bool editing: false
@@ -66,6 +67,8 @@ FocusScope {
         add("File", b.path)
         return out
     }
+
+    LookupPopup { id: lookup; online: page.online }
 
     component Heading: Label {
         color: Theme.muted
@@ -176,6 +179,13 @@ FocusScope {
                             font.pixelSize: 22
                             font.bold: true
                             wrapMode: Text.WordWrap
+                        }
+                        FlatButton {
+                            Layout.alignment: Qt.AlignTop
+                            visible: !page.editing && page.online !== null && page.online.enabled
+                            enabled: visible && !page.online.filling
+                            text: "Find online…"
+                            onClicked: lookup.show(page.details.book_id)
                         }
                         FlatButton {
                             Layout.alignment: Qt.AlignTop
