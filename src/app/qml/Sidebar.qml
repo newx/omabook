@@ -8,7 +8,7 @@ FocusScope {
     id: sidebar
 
     property var model: null          // the SidebarModel QObject
-    property string current: "all"
+    property string current: "home"
     property bool busy: false
     property int noteCount: 0
     property int wishCount: 0
@@ -41,6 +41,7 @@ FocusScope {
     // here once rather than re-derived in each section.
     readonly property var mainEntries: allMainEntries.filter((e) => e.id === "archived" ? e.count > 0 : e.id !== "ask" || sidebar.canAsk)
     readonly property var allMainEntries: [
+        { id: "home",      name: "Home",          icon: Icons.home },
         { id: "all",       name: "All",           icon: Icons.grid,     count: sidebar.model ? sidebar.model.count_all : 0 },
         { id: "favorites", name: "Favorites",     icon: Icons.heart,    count: sidebar.model ? sidebar.model.count_favorites : 0 },
         { id: "reading",   name: "Reading",       icon: Icons.bookOpen, count: sidebar.model ? sidebar.model.count_reading : 0 },
@@ -49,7 +50,6 @@ FocusScope {
         { id: "notes",     name: "Highlights & notes", icon: Icons.pencil, count: sidebar.noteCount },
         { id: "wishlist",  name: "Wishlist",      icon: Icons.star,     count: sidebar.wishCount },
         { id: "ask",       name: "Ask your library", icon: Icons.bubble },
-        { id: "stats",     name: "Reading stats", icon: Icons.chart },
         // Only once there is something in it: most libraries never archive.
         { id: "archived",  name: "Archived",      icon: Icons.archive,  count: sidebar.model ? sidebar.model.count_archived : 0 },
         { id: "settings",  name: "Settings",      icon: Icons.sliders }

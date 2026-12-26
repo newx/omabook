@@ -458,6 +458,31 @@ private slots:
         QVERIFY(qAbs(book.progress - 0.10) < 1e-9);
     }
 
+    void booksBeingReadComeLastReadFirst() {
+        auto db = seededLibrary();
+        BookRepository repo(db->connection());
+        const QList<Book> books = repo.list(LibraryFilter::all(), BookSort::RecentlyAdded).value();
+        QVERIFY(books.size() >= 2);
+        const auto readAt = [&](qint64 id, const QString &when) {
+            QVERIFY(repo.saveProgress(id, QStringLiteral("x"), 0.2).isOk());
+            QSqlQuery query(db->connection());
+            query.prepare(QStringLiteral("UPDATE reading_progress SET updated_at = :at WHERE book_id = :id"));
+            query.bindValue(QStringLiteral(":at"), when);
+            query.bindValue(QStringLiteral(":id"), id);
+            QVERIFY(query.exec());
+        };
+        // Added first, read last.
+        const qint64 oldest = books.last().id;
+        const qint64 newest = books.first().id;
+        readAt(newest, QStringLiteral("2026-05-01T10:00:00Z"));
+        readAt(oldest, QStringLiteral("2026-05-02T10:00:00Z"));
+
+        const QList<Book> reading = repo.list(LibraryFilter::reading(), BookSort::RecentlyAdded).value();
+        QCOMPARE(reading.size(), 2);
+        QCOMPARE(reading.first().id, oldest);
+        QCOMPARE(reading.last().id, newest);
+    }
+
     void passingTheThresholdFinishesTheBook() {
         auto db = seededLibrary();
         BookRepository repo(db->connection());

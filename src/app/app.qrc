@@ -38,7 +38,7 @@
         <file alias="VoicePlayer.qml">qml/VoicePlayer.qml</file>
         <file alias="SystemVoice.qml">qml/SystemVoice.qml</file>
         <file alias="SimilarBooks.qml">qml/SimilarBooks.qml</file>
-        <file alias="StatsView.qml">qml/StatsView.qml</file>
+        <file alias="HomeView.qml">qml/HomeView.qml</file>
         <file alias="Theme.qml">qml/Theme.qml</file>
         <file alias="VectorIcon.qml">qml/VectorIcon.qml</file>
         <file alias="brand/mark.png">../../assets/omabook-mark.png</file>

@@ -50,12 +50,14 @@ ApplicationWindow {
     // rather than library filters, so they are tracked separately.
     property bool showingNotes: sidebarView.current === "notes"
     property bool showingSettings: sidebarView.current === "settings"
-    property bool showingStats: sidebarView.current === "stats"
+    property bool showingHome: sidebarView.current === "home"
     property bool showingWishlist: sidebarView.current === "wishlist"
     property bool showingAsk: sidebarView.current === "ask"
     /// The grid, as against one of the pages that take its place.
-    readonly property bool showingBooks: !showingNotes && !showingSettings && !showingStats
+    readonly property bool showingBooks: !showingNotes && !showingSettings && !showingHome
                                          && !showingWishlist && !showingAsk && !showingDetails
+    /// The grid the keyboard moves in: Home has one of its own.
+    readonly property var bookGrid: showingHome && homeLoader.item ? homeLoader.item.grid : grid
     /// A book's own page, over whichever list it was opened from.
     property bool showingDetails: false
 
@@ -68,7 +70,7 @@ ApplicationWindow {
     function closeDetails() {
         window.showingDetails = false
         detailsView.editing = false
-        grid.forceActiveFocus()
+        bookGrid.forceActiveFocus()
     }
 
     // Taking a book off a page that is showing it.
@@ -172,8 +174,8 @@ ApplicationWindow {
     /// "l": jump to the grid, always landing on the first book.
     function pressL() {
         if (!globalShortcutsAllowed) return false
-        grid.forceActiveFocus()
-        grid.currentIndex = grid.count > 0 ? 0 : -1
+        bookGrid.forceActiveFocus()
+        bookGrid.currentIndex = bookGrid.count > 0 ? 0 : -1
         return true
     }
 
@@ -184,10 +186,42 @@ ApplicationWindow {
     /// hardcoded count, because the window is resizable and GridView
     /// reflows; Math.max(1, ...) guards a zero or negative result.
     function pressGridLeft() {
-        var columns = Math.max(1, Math.floor(grid.width / grid.cellWidth))
-        if (grid.currentIndex < 0 || grid.currentIndex % columns !== 0) return false
+        var columns = Math.max(1, Math.floor(bookGrid.width / bookGrid.cellWidth))
+        if (bookGrid.currentIndex > 0 && bookGrid.currentIndex % columns !== 0) return false
+        if (bookGrid.currentIndex < 0 && !showingHome) return false
         sidebarView.focusSelected()
         return true
+    }
+
+    /// The keys both grids share. Moving is GridView's own; what is left is the
+    /// actions on the focused card, and giving up focus on Escape.
+    function bookGridKey(event) {
+        if (event.key === Qt.Key_Escape) {
+            clearLibraryFocus()
+            event.accepted = true
+            return
+        }
+        // Not the leftmost column: leave the event un-accepted so GridView's
+        // own arrow handling moves left by one.
+        if (event.key === Qt.Key_Left && pressGridLeft()) {
+            event.accepted = true
+            return
+        }
+        var focusedCell = bookGrid.itemAtIndex(bookGrid.currentIndex)
+        if (!focusedCell) return
+        if (event.key === Qt.Key_O || event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
+            focusedCell.card.opened()
+        else if (event.key === Qt.Key_F)
+            focusedCell.card.favoriteToggled()
+        else if (event.key === Qt.Key_I)
+            focusedCell.card.detailsRequested()
+        else if (event.key === Qt.Key_Q)
+            focusedCell.card.queueToggled()
+        else if (event.key === Qt.Key_D || event.key === Qt.Key_Delete)
+            focusedCell.card.deleteRequested()
+        else
+            return
+        event.accepted = true
     }
 
     /// Ctrl+F: no single-letter collision risk, so it only needs the dialog
@@ -362,7 +396,8 @@ ApplicationWindow {
         // Down, then Return, changes the sidebar selection.
         var beforeFilter = sidebarView.current
         sidebarView.moveFocus(1)
-        probeAssert("down moves sidebar focus", sidebarView.focusedIndex === 1,
+        sidebarView.moveFocus(1)
+        probeAssert("down moves sidebar focus", sidebarView.focusedIndex === 2,
                     "focusedIndex=" + sidebarView.focusedIndex)
         sidebarView.activateFocused()
         probeAssert("return activates the focused row",
@@ -385,7 +420,7 @@ ApplicationWindow {
                     leftFromEdge === true && sidebarView.activeFocus === true,
                     "pressGridLeft()=" + leftFromEdge + " sidebar.activeFocus=" + sidebarView.activeFocus)
         probeAssert("returning to the sidebar preserves the selected row",
-                    sidebarView.focusedIndex === 1 && sidebarView.current === "favorites",
+                    sidebarView.focusedIndex === 2 && sidebarView.current === "favorites",
                     "focusedIndex=" + sidebarView.focusedIndex + " current=" + sidebarView.current)
 
         // Back in the grid, one book right of the edge: Left there must only
@@ -697,6 +732,8 @@ ApplicationWindow {
                     notesModel.reload()
                 } else if (filter === "settings") {
                     // Nothing to prime; the page reads library state directly.
+                } else if (filter === "home") {
+                    library.setFilterAndReload("all")
                 } else {
                     library.setFilterAndReload(filter)
                 }
@@ -704,7 +741,7 @@ ApplicationWindow {
             onSearched: (query) => {
                 window.showingDetails = false
                 // Neither of these is a list, so a search needs one to show in.
-                if (window.showingNotes || window.showingSettings || window.showingStats
+                if (window.showingNotes || window.showingSettings || window.showingHome
                     || window.showingWishlist || window.showingAsk) sidebarView.current = "all"
                 library.setSearchAndReload(query)
             }
@@ -752,45 +789,7 @@ ApplicationWindow {
 
                         // Left/Right/Up/Down move `currentIndex` for free —
                         // GridView already walks its own geometry for that.
-                        // What is left to wire up is the actions on the
-                        // focused card, and giving up the current index back
-                        // to "nothing in particular" on Escape.
-                        Keys.onPressed: (event) => {
-                            if (event.key === Qt.Key_Escape) {
-                                window.clearLibraryFocus()
-                                event.accepted = true
-                                return
-                            }
-                            if (event.key === Qt.Key_Left) {
-                                if (window.pressGridLeft()) {
-                                    event.accepted = true
-                                    return
-                                }
-                                // Not the leftmost column: leave the event
-                                // un-accepted so GridView's own arrow
-                                // handling moves left by one, as it already
-                                // does for every other direction.
-                            }
-                            var focusedCell = grid.itemAtIndex(grid.currentIndex)
-                            if (!focusedCell) return
-                            if (event.key === Qt.Key_O || event.key === Qt.Key_Return
-                                    || event.key === Qt.Key_Enter) {
-                                focusedCell.card.opened()
-                                event.accepted = true
-                            } else if (event.key === Qt.Key_F) {
-                                focusedCell.card.favoriteToggled()
-                                event.accepted = true
-                            } else if (event.key === Qt.Key_I) {
-                                focusedCell.card.detailsRequested()
-                                event.accepted = true
-                            } else if (event.key === Qt.Key_Q) {
-                                focusedCell.card.queueToggled()
-                                event.accepted = true
-                            } else if (event.key === Qt.Key_D || event.key === Qt.Key_Delete) {
-                                focusedCell.card.deleteRequested()
-                                event.accepted = true
-                            }
-                        }
+                        Keys.onPressed: (event) => window.bookGridKey(event)
 
                         // Reordering moves rows rather than resetting the
                         // model, so the books left behind can slide into their
@@ -927,16 +926,29 @@ ApplicationWindow {
                 }
             }
 
-            // Built when shown, so its figures are read when they are wanted.
+            // Not kept behind the reader, where every page turn would read the
+            // figures again. It stays behind a book's page, to come back to
+            // the same place.
             Loader {
-                id: statsLoader
+                id: homeLoader
                 anchors.fill: parent
-                active: window.showingStats && !window.showingDetails && !readerLoader.active
-                source: "StatsView.qml"
-                onLoaded: { item.stats = readingStats; readingStats.reload() }
+                active: window.showingHome && !readerLoader.active
+                visible: !window.showingDetails
+                source: "HomeView.qml"
+                onLoaded: { item.stats = readingStats; item.reload() }
                 Connections {
-                    target: statsLoader.item
+                    target: homeLoader.item
                     function onBookPicked(bookId) { window.openDetails(bookId) }
+                    function onBookOpened(bookId) { readerLoader.open(bookId) }
+                    function onFavoriteToggled(bookId) { window.toggleFavoriteAndRefreshSidebar(bookId) }
+                    function onQueueToggled(bookId) { window.toggleQueuedAndRefreshSidebar(bookId) }
+                    function onDeleteRequested(bookId, title) { window.requestDeleteBook(bookId, title) }
+                    function onKeyPressed(event) { window.bookGridKey(event) }
+                }
+                Connections {
+                    target: library
+                    enabled: homeLoader.item !== null
+                    function onModelReset() { homeLoader.item.reload() }
                 }
             }
 

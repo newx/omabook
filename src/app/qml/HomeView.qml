@@ -3,51 +3,165 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import com.omabook.app
 
-// What the reading adds up to: a few figures, the last thirty days, and where
-// the time went.
+// Where the app opens: what the reading adds up to, the books being read, and
+// under them the last thirty days and where the time went.
+//
+// One grid of books, with the rest as its header and footer, so the page
+// scrolls as one and the keyboard moves through the books as it does elsewhere.
 Item {
     id: view
 
     property ReadingStatsModel stats
+    readonly property alias grid: books
 
     signal bookPicked(int bookId)
+    signal bookOpened(int bookId)
+    signal favoriteToggled(int bookId)
+    signal queueToggled(int bookId)
+    signal deleteRequested(int bookId, string title)
+    signal keyPressed(var event)
 
     readonly property var figures: stats ? stats.figures : ({})
     readonly property var days: stats ? stats.days : []
 
-    component Figure: ColumnLayout {
-        property string name: ""
-        property string value: ""
-        spacing: 2
-        Label { text: parent.value; color: Theme.text; font.pixelSize: 22 }
-        Label { text: parent.name; color: Theme.muted; font.pixelSize: 11 }
+    function reload() {
+        reading.setFilterAndReload("reading")
+        if (stats) stats.reload()
     }
 
-    ScrollView {
-        id: scroll
-        anchors.fill: parent
-        contentWidth: availableWidth
-        clip: true
+    LibraryModel { id: reading }
+
+    component Tile: Rectangle {
+        property string name: ""
+        property string value: ""
+        // Equal shares of one row, however narrow the window.
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+        Layout.preferredWidth: 1
+        implicitHeight: tile.implicitHeight + 24
+        radius: Theme.radius
+        color: Theme.surface
+        border.width: 1
+        border.color: Theme.border
 
         ColumnLayout {
-            x: Theme.pad + 4
-            y: Theme.pad + 4
-            width: Math.min(scroll.availableWidth - 2 * x, 900)
-            spacing: Theme.pad * 2
-
-            Flow {
+            id: tile
+            anchors { fill: parent; margins: 12 }
+            spacing: 6
+            Label {
                 Layout.fillWidth: true
-                spacing: Theme.pad * 3
-                Figure { name: "read in the last 30 days"; value: view.figures.recent || "" }
-                Figure { name: "on a day with reading"; value: view.figures.average || "" }
-                Figure {
-                    name: view.figures.streak === 1 ? "day in a row" : "days in a row"
-                    value: String(view.figures.streak || 0)
-                }
-                Figure { name: "finished this month"; value: String(view.figures.finished_month || 0) }
-                Figure { name: "finished this year"; value: String(view.figures.finished_year || 0) }
-                Figure { name: "read in all"; value: view.figures.total || "" }
+                text: parent.parent.name
+                color: Theme.muted
+                font.pixelSize: 10
+                font.letterSpacing: 0.5
+                font.capitalization: Font.AllUppercase
+                // Two lines in a narrow window: cut short, "done this month"
+                // and "done this year" are the same words.
+                wrapMode: Text.WordWrap
+                maximumLineCount: 2
+                elide: Text.ElideRight
             }
+            Label {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                Layout.preferredHeight: 30
+                verticalAlignment: Text.AlignBottom
+                text: parent.parent.value
+                color: Theme.text
+                font.pixelSize: 24
+                fontSizeMode: Text.HorizontalFit
+                minimumPixelSize: 9
+                elide: Text.ElideRight
+            }
+        }
+    }
+
+    component Heading: Label {
+        color: Theme.text
+        font.pixelSize: 15
+        font.bold: true
+    }
+
+    GridView {
+        id: books
+        anchors.fill: parent
+        anchors.margins: Theme.pad + 4
+        clip: true
+        model: reading
+        cellWidth: 196 + Theme.gridGap
+        cellHeight: Math.round(196 * Theme.coverRatio) + 106 + Theme.gridGap
+        activeFocusOnTab: true
+        ScrollBar.vertical: ScrollBar {}
+        Keys.onPressed: (event) => view.keyPressed(event)
+
+        // The header grows upwards, so when its labels wrap a page that was at
+        // the top would be left scrolled past it.
+        function keepTop() { if (contentY - originY < 60) positionViewAtBeginning() }
+
+        header: ColumnLayout {
+            width: books.width
+            onHeightChanged: Qt.callLater(books.keepTop)
+            spacing: Theme.gap
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Theme.gap
+                Tile { name: "Last 30 days"; value: view.figures.recent || "" }
+                Tile { name: "Avg per day"; value: view.figures.average || "" }
+                Tile { name: "Days in a row"; value: String(view.figures.streak || 0) }
+                Tile { name: "Done this month"; value: String(view.figures.finished_month || 0) }
+                Tile { name: "Done this year"; value: String(view.figures.finished_year || 0) }
+                Tile { name: "In all"; value: view.figures.total || "" }
+            }
+
+            Heading {
+                text: "Currently reading"
+                Layout.topMargin: Theme.pad
+                Layout.bottomMargin: Theme.pad
+            }
+
+            Label {
+                Layout.fillWidth: true
+                Layout.bottomMargin: Theme.pad
+                visible: reading.count === 0
+                text: "Nothing yet. A book you open shows up here."
+                wrapMode: Text.WordWrap
+                color: Theme.muted
+                font.pixelSize: 13
+            }
+        }
+
+        delegate: Item {
+            id: cell
+            required property var model
+            required property int index
+            readonly property Item card: cardItem
+            width: books.cellWidth - Theme.gridGap
+            height: books.cellHeight - Theme.gridGap
+
+            BookCard {
+                id: cardItem
+                anchors.fill: parent
+                bookTitle: cell.model.title
+                bookAuthor: cell.model.author
+                readProgress: cell.model.progress
+                bookFormat: cell.model.format
+                cover: cell.model.coverUrl
+                favorite: cell.model.isFavorite
+                queued: cell.model.isQueued
+                textQuality: cell.model.textQuality
+                focused: books.activeFocus && cell.index === books.currentIndex
+                onOpened: view.bookOpened(cell.model.bookId)
+                onFavoriteToggled: view.favoriteToggled(cell.model.bookId)
+                onQueueToggled: view.queueToggled(cell.model.bookId)
+                onDeleteRequested: view.deleteRequested(cell.model.bookId, cell.model.title)
+                onDetailsRequested: view.bookPicked(cell.model.bookId)
+            }
+        }
+
+        footer: ColumnLayout {
+            width: books.width
+            spacing: Theme.pad * 2
 
             ColumnLayout {
                 Layout.fillWidth: true
