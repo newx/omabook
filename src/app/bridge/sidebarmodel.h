@@ -25,6 +25,7 @@ class SidebarModel : public QObject {
     Q_PROPERTY(int count_reading READ countReading NOTIFY countReadingChanged)
     Q_PROPERTY(int count_queue READ countQueue NOTIFY countQueueChanged)
     Q_PROPERTY(int count_completed READ countCompleted NOTIFY countCompletedChanged)
+    Q_PROPERTY(int count_archived READ countArchived NOTIFY countArchivedChanged)
     Q_PROPERTY(QString categories_json READ categoriesJson NOTIFY categoriesJsonChanged)
     Q_PROPERTY(QString tags_json READ tagsJson NOTIFY tagsJsonChanged)
 
@@ -36,11 +37,19 @@ public:
     int countReading() const { return m_countReading; }
     int countQueue() const { return m_countQueue; }
     int countCompleted() const { return m_countCompleted; }
+    int countArchived() const { return m_countArchived; }
     QString categoriesJson() const { return m_categoriesJson; }
     QString tagsJson() const { return m_tagsJson; }
 
     // Re-read the counts, categories and tags from the database.
     Q_INVOKABLE void reload();
+
+    // Tidy the taxonomy. `filter` is the row's own string, "category:<id>" or
+    // "tag:<id>". Each returns why it was refused, or "".
+    Q_INVOKABLE QString renameEntry(const QString &filter, const QString &name);
+    Q_INVOKABLE QString removeEntry(const QString &filter);
+    // File a book under a row, which is what dropping it there means.
+    Q_INVOKABLE QString assignBook(const QString &filter, qint64 bookId);
 
 signals:
     void countAllChanged();
@@ -48,6 +57,7 @@ signals:
     void countReadingChanged();
     void countQueueChanged();
     void countCompletedChanged();
+    void countArchivedChanged();
     void categoriesJsonChanged();
     void tagsJsonChanged();
 
@@ -65,6 +75,7 @@ private:
     int m_countReading = 0;
     int m_countQueue = 0;
     int m_countCompleted = 0;
+    int m_countArchived = 0;
     QString m_categoriesJson = QStringLiteral("[]");
     QString m_tagsJson = QStringLiteral("[]");
 };

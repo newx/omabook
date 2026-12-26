@@ -27,6 +27,8 @@ LibraryFilter parseFilter(const QString &text) {
         return LibraryFilter::queue();
     if (text == QStringLiteral("completed"))
         return LibraryFilter::completed();
+    if (text == QStringLiteral("archived"))
+        return LibraryFilter::archived();
 
     if (text.startsWith(QStringLiteral("category:"))) {
         bool ok = false;

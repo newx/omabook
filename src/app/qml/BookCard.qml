@@ -28,6 +28,7 @@ Item {
     signal favoriteToggled()
     signal queueToggled()
     signal deleteRequested()
+    signal detailsRequested()
 
     Rectangle {
         id: frame
@@ -42,7 +43,10 @@ Item {
         clip: true
 
         HoverHandler { id: hover }
-        TapHandler { onTapped: card.opened() }
+        // Not over the buttons. A tap handler only watches, so a button's tap
+        // reached the card as well: asking to remove a book also opened it,
+        // behind the question.
+        TapHandler { onTapped: (point) => { if (point.position.y < footer.y) card.opened() } }
 
         Column {
             anchors.fill: parent
@@ -221,6 +225,7 @@ Item {
         // Footer actions, pinned to the bottom so they line up across the row
         // regardless of how many lines a title takes.
         Row {
+            id: footer
             anchors.left: parent.left
             anchors.bottom: parent.bottom
             anchors.leftMargin: 6
@@ -240,6 +245,12 @@ Item {
                 active: card.queued
                 tooltip: card.queued ? "Remove from reading queue" : "Save for later"
                 onClicked: card.queueToggled()
+            }
+
+            IconButton {
+                path: Icons.info
+                tooltip: "About this book"
+                onClicked: card.detailsRequested()
             }
 
             IconButton {

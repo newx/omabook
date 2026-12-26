@@ -2,6 +2,7 @@
 
 #include <QSqlError>
 #include <QSqlQuery>
+#include <QVariant>
 
 namespace {
 
@@ -25,6 +26,8 @@ Result<QList<TaxonomyEntry>> runListWithCounts(QSqlDatabase &db, const QString &
 // table name differs.
 Result<qint64> ensureInTable(QSqlDatabase &db, const QString &table, const QString &name) {
     const QString slug = slugify(name);
+    if (slug.isEmpty())
+        return Error::decode(QStringLiteral("A name needs at least one letter or number."));
 
     {
         QSqlQuery query(db);
@@ -46,6 +49,78 @@ Result<qint64> ensureInTable(QSqlDatabase &db, const QString &table, const QStri
     if (!insert.exec())
         return Error::db(insert.lastError().text());
     return Result<qint64>::ok(insert.lastInsertId().toLongLong());
+}
+
+Result<QStringList> namesIn(QSqlDatabase &db, const QString &table) {
+    QSqlQuery query(db);
+    if (!query.exec(QStringLiteral("SELECT name FROM %1 ORDER BY name COLLATE NOCASE").arg(table)))
+        return Error::db(query.lastError().text());
+    QStringList names;
+    while (query.next())
+        names.append(query.value(0).toString());
+    return Result<QStringList>::ok(names);
+}
+
+// One prepared statement with an :id, and optionally an :other.
+Result<void> run(QSqlDatabase &db, const QString &sql, qint64 id, qint64 other = 0) {
+    QSqlQuery query(db);
+    if (!query.prepare(sql))
+        return Error::db(query.lastError().text());
+    query.bindValue(QStringLiteral(":id"), id);
+    if (sql.contains(QLatin1String(":other")))
+        query.bindValue(QStringLiteral(":other"), other);
+    if (!query.exec())
+        return Error::db(query.lastError().text());
+    return VoidResult::ok();
+}
+
+// Give a row a new name, or fold it into the row that already has it. `move`
+// re-points the books from :id to :other. Only the merge spans statements, so
+// only the merge needs a transaction.
+Result<void> renameInTable(QSqlDatabase &db, const QString &table, qint64 id, const QString &name,
+                           const QString &move) {
+    const QString slug = slugify(name);
+    if (slug.isEmpty())
+        return Error::decode(QStringLiteral("A name needs at least one letter or number."));
+
+    qint64 existing = 0;
+    {
+        QSqlQuery query(db);
+        if (!query.prepare(QStringLiteral("SELECT id FROM %1 WHERE slug = :slug AND id != :id").arg(table)))
+            return Error::db(query.lastError().text());
+        query.bindValue(QStringLiteral(":slug"), slug);
+        query.bindValue(QStringLiteral(":id"), id);
+        if (!query.exec())
+            return Error::db(query.lastError().text());
+        if (query.next())
+            existing = query.value(0).toLongLong();
+    }
+
+    if (existing == 0) {
+        QSqlQuery query(db);
+        if (!query.prepare(QStringLiteral("UPDATE %1 SET name = :name, slug = :slug WHERE id = :id").arg(table)))
+            return Error::db(query.lastError().text());
+        query.bindValue(QStringLiteral(":id"), id);
+        query.bindValue(QStringLiteral(":name"), name.simplified());
+        query.bindValue(QStringLiteral(":slug"), slug);
+        if (!query.exec())
+            return Error::db(query.lastError().text());
+        return VoidResult::ok();
+    }
+
+    QSqlQuery transaction(db);
+    if (!transaction.exec(QStringLiteral("BEGIN IMMEDIATE")))
+        return Error::db(transaction.lastError().text());
+    Result<void> merged = run(db, move, id, existing);
+    if (merged.isOk())
+        merged = run(db, QStringLiteral("DELETE FROM %1 WHERE id = :id").arg(table), id);
+    if (merged.isErr()) {
+        transaction.exec(QStringLiteral("ROLLBACK"));
+        return merged;
+    }
+    if (!transaction.exec(QStringLiteral("COMMIT")))
+        return Error::db(transaction.lastError().text());
+    return VoidResult::ok();
 }
 
 } // namespace
@@ -90,10 +165,59 @@ Result<void> CategoryRepository::assign(qint64 bookId, qint64 categoryId) {
     if (!query.prepare(QStringLiteral("UPDATE books SET category_id = :categoryId WHERE id = :bookId")))
         return Error::db(query.lastError().text());
     query.bindValue(QStringLiteral(":bookId"), bookId);
-    query.bindValue(QStringLiteral(":categoryId"), categoryId);
+    query.bindValue(QStringLiteral(":categoryId"), categoryId > 0 ? QVariant(categoryId) : QVariant());
     if (!query.exec())
         return Error::db(query.lastError().text());
     return VoidResult::ok();
+}
+
+Result<QStringList> CategoryRepository::names() const {
+    return namesIn(m_db, QStringLiteral("categories"));
+}
+
+Result<void> CategoryRepository::rename(qint64 id, const QString &name) {
+    return renameInTable(m_db, QStringLiteral("categories"), id, name,
+                         QStringLiteral("UPDATE books SET category_id = :other WHERE category_id = :id"));
+}
+
+Result<void> CategoryRepository::remove(qint64 id) {
+    return run(m_db, QStringLiteral("DELETE FROM categories WHERE id = :id"), id);
+}
+
+Result<void> TagRepository::detach(qint64 bookId, qint64 tagId) {
+    return run(m_db, QStringLiteral("DELETE FROM book_tags WHERE book_id = :id AND tag_id = :other"),
+               bookId, tagId);
+}
+
+Result<QList<TaxonomyEntry>> TagRepository::forBook(qint64 bookId) const {
+    QSqlQuery query(m_db);
+    if (!query.prepare(QStringLiteral("SELECT t.id, t.name FROM tags t "
+                                       "JOIN book_tags bt ON bt.tag_id = t.id "
+                                       "WHERE bt.book_id = :id ORDER BY t.name COLLATE NOCASE")))
+        return Error::db(query.lastError().text());
+    query.bindValue(QStringLiteral(":id"), bookId);
+    if (!query.exec())
+        return Error::db(query.lastError().text());
+
+    QList<TaxonomyEntry> entries;
+    while (query.next())
+        entries.append(TaxonomyEntry { query.value(0).toLongLong(), query.value(1).toString(), 0 });
+    return Result<QList<TaxonomyEntry>>::ok(entries);
+}
+
+Result<QStringList> TagRepository::names() const {
+    return namesIn(m_db, QStringLiteral("tags"));
+}
+
+Result<void> TagRepository::rename(qint64 id, const QString &name) {
+    // OR IGNORE: a book carrying both tags already has the one being kept.
+    // Its leftover row goes with the old tag, by cascade.
+    return renameInTable(m_db, QStringLiteral("tags"), id, name,
+                         QStringLiteral("UPDATE OR IGNORE book_tags SET tag_id = :other WHERE tag_id = :id"));
+}
+
+Result<void> TagRepository::remove(qint64 id) {
+    return run(m_db, QStringLiteral("DELETE FROM tags WHERE id = :id"), id);
 }
 
 Result<qint64> TagRepository::ensure(const QString &name) {

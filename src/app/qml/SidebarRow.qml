@@ -21,6 +21,12 @@ Item {
     property bool focused: false
 
     signal clicked()
+    /// A right click. Only rows that can be edited do anything with it.
+    signal menuRequested()
+
+    /// Whether a dragged book may be dropped here to file it.
+    property bool droppable: false
+    signal bookDropped(int bookId)
 
     height: 30
 
@@ -30,12 +36,19 @@ Item {
         anchors.rightMargin: 6
         radius: 4
         color: row.selected ? Theme.selected
-                            : hover.hovered ? Theme.surfaceHover : "transparent"
-        border.width: row.focused ? 1 : 0
+                            : hover.hovered || dropArea.containsDrag ? Theme.surfaceHover : "transparent"
+        border.width: row.focused || dropArea.containsDrag ? 1 : 0
         border.color: Theme.accent
 
         HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
         TapHandler { onTapped: row.clicked() }
+        TapHandler { acceptedButtons: Qt.RightButton; onTapped: row.menuRequested() }
+        DropArea {
+            id: dropArea
+            anchors.fill: parent
+            enabled: row.droppable
+            onDropped: (drop) => row.bookDropped(drop.source.bookId)
+        }
 
         // A left marker on the selected row, instead of a filled highlight.
         Rectangle {

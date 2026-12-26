@@ -472,7 +472,13 @@ the search box was never built (§5.1).
 
 One `reading_progress` row per book, written on relocate, debounced. Fractions
 are clamped rather than trusted. `unread → reading` on first save, `→ finished`
-at 0.98 or by explicit "Mark as finished".
+at 0.98 or by hand from the book's page. Either way it leaves the reading queue,
+recorded there as `completed` rather than `manual`.
+
+**Archiving hides, it does not delete.** `books.archived_at` keeps a book out of
+every list, count and search except Archived. Import finds it by hash and leaves
+it hidden, which is the point: deleting a book instead brings it back on the
+next scan.
 
 ### 5.10 Reading queue
 
@@ -685,7 +691,7 @@ search, categories and tags; the reader for EPUB, PDF and converted MOBI;
 progress, completion and the reading queue; highlights and notes.
 
 **Still outstanding:** MPRIS is gone with the thing
-that would have published it; live text-scale following; online metadata providers; manual tag and category editing; packaging
+that would have published it; live text-scale following; online metadata providers; packaging
 and the AUR; backup layer 1; and a handler for the bare file path that
 `Exec=omabook %f` passes.
 

@@ -48,8 +48,52 @@ void SidebarModel::reload() {
     setCountReading(static_cast<int>(counts.value().reading));
     setCountQueue(static_cast<int>(counts.value().queue));
     setCountCompleted(static_cast<int>(counts.value().completed));
+    const int archived = static_cast<int>(counts.value().archived);
+    if (m_countArchived != archived) {
+        m_countArchived = archived;
+        emit countArchivedChanged();
+    }
     setCategoriesJson(categories.isOk() ? toJson(categories.value()) : QStringLiteral("[]"));
     setTagsJson(tags.isOk() ? toJson(tags.value()) : QStringLiteral("[]"));
+}
+
+namespace {
+
+qint64 idAfter(const QString &filter, const QString &prefix) {
+    return filter.startsWith(prefix) ? filter.mid(prefix.size()).toLongLong() : 0;
+}
+
+QString messageOf(const Result<void> &result) {
+    return result.isErr() ? result.error().message : QString();
+}
+
+} // namespace
+
+QString SidebarModel::renameEntry(const QString &filter, const QString &name) {
+    QSqlDatabase &db = Database::forCurrentThread().connection();
+    if (const qint64 id = idAfter(filter, QStringLiteral("category:")))
+        return messageOf(CategoryRepository(db).rename(id, name));
+    if (const qint64 id = idAfter(filter, QStringLiteral("tag:")))
+        return messageOf(TagRepository(db).rename(id, name));
+    return QStringLiteral("That cannot be renamed.");
+}
+
+QString SidebarModel::removeEntry(const QString &filter) {
+    QSqlDatabase &db = Database::forCurrentThread().connection();
+    if (const qint64 id = idAfter(filter, QStringLiteral("category:")))
+        return messageOf(CategoryRepository(db).remove(id));
+    if (const qint64 id = idAfter(filter, QStringLiteral("tag:")))
+        return messageOf(TagRepository(db).remove(id));
+    return QStringLiteral("That cannot be deleted.");
+}
+
+QString SidebarModel::assignBook(const QString &filter, qint64 bookId) {
+    QSqlDatabase &db = Database::forCurrentThread().connection();
+    if (const qint64 id = idAfter(filter, QStringLiteral("category:")))
+        return messageOf(CategoryRepository(db).assign(bookId, id));
+    if (const qint64 id = idAfter(filter, QStringLiteral("tag:")))
+        return messageOf(TagRepository(db).attach(bookId, id, QStringLiteral("manual")));
+    return QStringLiteral("A book cannot be dropped there.");
 }
 
 void SidebarModel::setCountAll(int count) {

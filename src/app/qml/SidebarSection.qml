@@ -24,6 +24,10 @@ ColumnLayout {
     property int baseIndex: 0
 
     signal picked(string filter)
+    /// Rows that can be renamed, deleted, and have books dropped on them.
+    property bool editable: false
+    signal editRequested(string filter, string name)
+    signal bookDropped(string filter, int bookId)
 
     spacing: 0
 
@@ -103,6 +107,9 @@ ColumnLayout {
             selected: section.current === section.prefix + modelData.id
             focused: section.focusedIndex === section.baseIndex + index
             onClicked: section.picked(section.prefix + modelData.id)
+            droppable: section.editable
+            onMenuRequested: if (section.editable) section.editRequested(section.prefix + modelData.id, modelData.name)
+            onBookDropped: (bookId) => section.bookDropped(section.prefix + modelData.id, bookId)
         }
     }
 

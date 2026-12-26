@@ -24,6 +24,8 @@ QString whereClause(const LibraryFilter &filter) {
         return QStringLiteral("b.status = 'reading'");
     case LibraryFilter::Kind::Completed:
         return QStringLiteral("b.status = 'finished'");
+    case LibraryFilter::Kind::Archived:
+        return QStringLiteral("1 = 1");
     case LibraryFilter::Kind::Queue:
         return QStringLiteral("EXISTS (SELECT 1 FROM queue_items q "
                                "WHERE q.book_id = b.id AND q.removed_at IS NULL)");
@@ -110,9 +112,11 @@ Result<Book> buildBook(const QSqlQuery &query) {
 Result<QList<Book>> BookRepository::list(const LibraryFilter &filter, BookSort sort) const {
     const QString sql = QStringLiteral("SELECT %1 FROM books b "
                                         "LEFT JOIN reading_progress p ON p.book_id = b.id "
-                                        "WHERE b.archived_at IS NULL AND (%2) "
+                                        "WHERE b.archived_at IS %4 AND (%2) "
                                         "ORDER BY %3")
-                             .arg(kSelectColumns, whereClause(filter), effectiveOrder(filter, sort));
+                             .arg(kSelectColumns, whereClause(filter), effectiveOrder(filter, sort),
+                                  filter.kind == LibraryFilter::Kind::Archived
+                                      ? QStringLiteral("NOT NULL") : QStringLiteral("NULL"));
 
     QList<Book> books;
     {
@@ -375,7 +379,9 @@ Result<FilterCounts> BookRepository::counts() const {
                                     "COALESCE(SUM(is_favorite = 1), 0), "
                                     "COALESCE(SUM(status = 'reading'), 0), "
                                     "COALESCE(SUM(status = 'finished'), 0), "
-                                    "(SELECT COUNT(*) FROM queue_items WHERE removed_at IS NULL) "
+                                    "(SELECT COUNT(*) FROM queue_items q JOIN books qb ON qb.id = q.book_id "
+                                    " WHERE q.removed_at IS NULL AND qb.archived_at IS NULL), "
+                                    "(SELECT COUNT(*) FROM books WHERE archived_at IS NOT NULL) "
                                     "FROM books WHERE archived_at IS NULL")))
         return Error::db(query.lastError().text());
     if (!query.next())
@@ -387,6 +393,7 @@ Result<FilterCounts> BookRepository::counts() const {
     result.reading = query.value(2).toLongLong();
     result.completed = query.value(3).toLongLong();
     result.queue = query.value(4).toLongLong();
+    result.archived = query.value(5).toLongLong();
     return Result<FilterCounts>::ok(result);
 }
 
@@ -520,6 +527,7 @@ Result<void> BookRepository::saveProgress(qint64 bookId, const QString &position
     }
 
     if (clamped >= COMPLETION_THRESHOLD) {
+        RETURN_IF_ERR(finishQueued(bookId));
         QSqlQuery query(m_db);
         if (!query.prepare(QStringLiteral("UPDATE books SET status = 'finished', "
                                            "completed_at = COALESCE(completed_at, :now) "
@@ -531,6 +539,125 @@ Result<void> BookRepository::saveProgress(qint64 bookId, const QString &position
             return Error::db(query.lastError().text());
     }
 
+    return VoidResult::ok();
+}
+
+Result<std::optional<BookDetails>> BookRepository::details(qint64 bookId) const {
+    const Result<std::optional<Book>> found = find(bookId);
+    if (found.isErr())
+        return found.error();
+    if (!found.value().has_value())
+        return Result<std::optional<BookDetails>>::ok(std::nullopt);
+
+    QSqlQuery query(m_db);
+    if (!query.prepare(QStringLiteral(
+            "SELECT b.publisher, b.published_date, b.language, b.isbn13, b.series, b.series_index, "
+            "b.page_count, c.name, b.started_at, b.completed_at, b.archived_at "
+            "FROM books b LEFT JOIN categories c ON c.id = b.category_id WHERE b.id = :id")))
+        return Error::db(query.lastError().text());
+    query.bindValue(QStringLiteral(":id"), bookId);
+    if (!query.exec() || !query.next())
+        return Error::db(query.lastError().text());
+
+    BookDetails details;
+    details.book = *found.value();
+    details.publisher = query.value(0).toString();
+    details.publishedDate = query.value(1).toString();
+    details.language = query.value(2).toString();
+    details.isbn13 = query.value(3).toString();
+    details.series = query.value(4).toString();
+    if (!query.value(5).isNull())
+        details.seriesIndex = query.value(5).toDouble();
+    details.pageCount = query.value(6).toLongLong();
+    details.categoryName = query.value(7).toString();
+    details.startedAt = query.value(8).toString();
+    details.completedAt = query.value(9).toString();
+    details.isArchived = !query.value(10).isNull();
+    return Result<std::optional<BookDetails>>::ok(details);
+}
+
+Result<void> BookRepository::updateDetails(qint64 bookId, const BookEdit &edit) {
+    const QString title = edit.title.simplified();
+    if (title.isEmpty())
+        return Error::decode(QStringLiteral("A book needs a title."));
+
+    QSqlQuery query(m_db);
+    if (!query.prepare(QStringLiteral(
+            "UPDATE books SET title = :title, authors = :authors, description = :description, "
+            "publisher = :publisher, published_date = :publishedDate, language = :language, "
+            "isbn13 = :isbn13, series = :series, series_index = :seriesIndex WHERE id = :id")))
+        return Error::db(query.lastError().text());
+    query.bindValue(QStringLiteral(":id"), bookId);
+    query.bindValue(QStringLiteral(":title"), title);
+    query.bindValue(QStringLiteral(":authors"), Book::encodeAuthors(edit.authors));
+    query.bindValue(QStringLiteral(":description"), edit.description.trimmed());
+    query.bindValue(QStringLiteral(":publisher"), edit.publisher.trimmed());
+    query.bindValue(QStringLiteral(":publishedDate"), edit.publishedDate.trimmed());
+    query.bindValue(QStringLiteral(":language"), edit.language.trimmed());
+    query.bindValue(QStringLiteral(":isbn13"), edit.isbn13.trimmed());
+    query.bindValue(QStringLiteral(":series"), edit.series.trimmed());
+    query.bindValue(QStringLiteral(":seriesIndex"),
+                    edit.seriesIndex.has_value() ? QVariant(*edit.seriesIndex) : QVariant());
+    if (!query.exec())
+        return Error::db(query.lastError().text());
+    return VoidResult::ok();
+}
+
+Result<void> BookRepository::finishQueued(qint64 bookId) {
+    QSqlQuery query(m_db);
+    if (!query.prepare(QStringLiteral("UPDATE queue_items SET removed_at = :now, "
+                                       "removal_reason = 'completed' "
+                                       "WHERE book_id = :id AND removed_at IS NULL")))
+        return Error::db(query.lastError().text());
+    query.bindValue(QStringLiteral(":id"), bookId);
+    query.bindValue(QStringLiteral(":now"), nowIso8601());
+    if (!query.exec())
+        return Error::db(query.lastError().text());
+    return VoidResult::ok();
+}
+
+Result<void> BookRepository::setStatus(qint64 bookId, BookStatus status) {
+    QString dates;
+    switch (status) {
+    case BookStatus::Unread:
+        dates = QStringLiteral("started_at = NULL, completed_at = NULL");
+        break;
+    case BookStatus::Reading:
+        dates = QStringLiteral("started_at = COALESCE(started_at, :now), completed_at = NULL");
+        break;
+    case BookStatus::Finished:
+        dates = QStringLiteral("completed_at = COALESCE(completed_at, :now)");
+        break;
+    case BookStatus::Abandoned:
+        dates = QStringLiteral("completed_at = NULL");
+        break;
+    }
+
+    {
+        QSqlQuery query(m_db);
+        if (!query.prepare(QStringLiteral("UPDATE books SET status = :status, %1 WHERE id = :id").arg(dates)))
+            return Error::db(query.lastError().text());
+        query.bindValue(QStringLiteral(":id"), bookId);
+        query.bindValue(QStringLiteral(":status"), toString(status));
+        if (dates.contains(QLatin1String(":now")))
+            query.bindValue(QStringLiteral(":now"), nowIso8601());
+        if (!query.exec())
+            return Error::db(query.lastError().text());
+    }
+
+    if (status == BookStatus::Finished)
+        return finishQueued(bookId);
+    return VoidResult::ok();
+}
+
+Result<void> BookRepository::setArchived(qint64 bookId, bool archived) {
+    QSqlQuery query(m_db);
+    if (!query.prepare(QStringLiteral("UPDATE books SET archived_at = :at WHERE id = :id")))
+        return Error::db(query.lastError().text());
+    query.bindValue(QStringLiteral(":id"), bookId);
+    query.bindValue(QStringLiteral(":at"), archived ? QVariant(nowIso8601()) : QVariant());
+    if (!query.exec())
+        return Error::db(query.lastError().text());
     return VoidResult::ok();
 }
 
