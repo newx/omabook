@@ -34,6 +34,9 @@ class ReaderBridge : public QObject {
     // small, read-only, replaced wholesale.
     Q_PROPERTY(QString toc_json READ tocJson NOTIFY tocJsonChanged)
     Q_PROPERTY(QString toc_href READ tocHref NOTIFY tocHrefChanged)
+    // The spine section on screen, or the page of a PDF, from zero. -1 until
+    // there is one.
+    Q_PROPERTY(int section READ section NOTIFY sectionMoved)
     // A PDF or a pre-paginated EPUB, whose type cannot be restyled.
     Q_PROPERTY(bool fixed_layout READ fixedLayout NOTIFY fixedLayoutChanged)
     // True once readerReady() has arrived from the page.
@@ -51,6 +54,7 @@ public:
     QString tocJson() const { return m_tocJson; }
     QString tocHref() const { return m_tocHref; }
     bool fixedLayout() const { return m_fixedLayout; }
+    int section() const { return m_section; }
 
     // Called by the page on every relocate: stores all five, then emits
     // relocated().
@@ -62,6 +66,23 @@ public:
 
     // Called when the page on screen falls under a different contents entry.
     Q_INVOKABLE void sectionChanged(const QString &href);
+
+    // Called on every relocate, with the position of the section on screen.
+    Q_INVOKABLE void sectionShown(int section) {
+        if (m_section == section)
+            return;
+        m_section = section;
+        emit sectionMoved();
+    }
+
+    // The reader clicked a passage the model marked.
+    Q_INVOKABLE void pickMark(int id) { emit markPicked(id); }
+
+    // The answer to omabookKeepMark(): where the mark is, or an empty CFI when
+    // its words could not be found.
+    Q_INVOKABLE void sendMarkAnchor(int id, const QString &cfi, double fraction) {
+        emit markAnchored(id, cfi, fraction);
+    }
 
     // Called once the page has defined everything C++ may call.
     Q_INVOKABLE void readerReady();
@@ -108,6 +129,10 @@ signals:
     void assistRequested(const QString &mode, const QString &text, const QString &surrounding);
     void chapterSent(const QString &key, const QString &title, const QString &text, int firstPage, int lastPage);
 
+    void sectionMoved();
+    void markPicked(int id);
+    void markAnchored(int id, const QString &cfi, double fraction);
+
     void lastCfiChanged();
     void lastFractionChanged();
     void chapterChanged();
@@ -135,6 +160,7 @@ private:
     QString m_tocJson = QStringLiteral("[]");
     QString m_tocHref;
     bool m_fixedLayout = false;
+    int m_section = -1;
     // Held for the TTS loop and AI page questions; not persisted.
     QString m_pageText;
 };

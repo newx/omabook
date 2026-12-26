@@ -523,7 +523,8 @@ listed here:
 
 - **Online book details** (`src/core/online`, `OnlineMetadata`): SPEC §5.14.
 - **AI** (`src/core/ai`, `AiSettings`): one switch, then one per feature, on the
-  reader's own key. Every feature asks `AiSettings::allows()` before it sends
+  reader's own key. Only `highlights` sends without being asked each time, and it
+  is off until chosen. Every feature asks `AiSettings::allows()` before it sends
   anything. A new one is an entry in `AiFeatures::all()`. SPEC §5.5.
 - **Reading devices** (`src/core/serve`, `DeviceServer`): listens rather than
   calls out, and only while the window is open. SPEC §5.18.

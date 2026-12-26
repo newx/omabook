@@ -30,6 +30,10 @@ Result<FileMetadata> readMetadata(const QString &path);
 // document is skipped, not fatal; only a whole-book text budget overrun is.
 Result<QString> extractText(const QString &path);
 
+// The same, one for each document of the spine and in its order. Empty for one
+// without text or that could not be read, so that the positions hold.
+Result<QStringList> sectionTexts(const QString &path);
+
 // --- Pure logic below, testable on raw bytes without a zip file ----------
 //
 // These are declared `static` and defined right here so that both epub.cpp

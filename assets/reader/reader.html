@@ -362,15 +362,19 @@ const paintFixedLayoutAnnotations = () => {
       pointerEvents: 'none', zIndex: '10',
     })
 
-    for (const a of annotations) {
-      if (!a.cfi) continue
+    // FixedLayout does not say which page a document is; the location does.
+    const page = view.lastLocation?.section?.current
+    const here = marks.filter(m => m.place === page)
+    const letters = here.length > 0 ? lettersOf(doc) : null
+    for (const a of [...here, ...annotations]) {
+      if (!a.cfi && !letters) continue
 
       // resolveNavigation gives an anchor function, but not which of the
       // spread's two iframes it belongs to -- that is the index FixedLayout
       // does not report. Try it against this document and let an empty result
       // say it belongs to the other one.
-      let range = rangeForQuote(doc, a.quote)
-      if (!range) {
+      let range = a.cfi ? rangeForQuote(doc, a.quote) : rangeForMark(doc, a.quote, letters)
+      if (!range && a.cfi) {
         // No quote stored, or it is not on this page. Fall back to the CFI,
         // which is right often enough to be worth trying and is all there is
         // for an annotation saved before quotes were carried through.
@@ -387,7 +391,7 @@ const paintFixedLayoutAnnotations = () => {
       if (!rects || rects.length === 0) continue
 
       const g = doc.createElementNS(svgNS, 'g')
-      g.setAttribute('fill', a.hasBody ? '#f5a623' : '#ffd54a')
+      g.setAttribute('fill', !a.cfi ? MARK_COLOR : a.hasBody ? '#f5a623' : '#ffd54a')
       g.style.opacity = '.3'
       for (const { left, top, width, height } of rects) {
         if (width <= 0 || height <= 0) continue
@@ -409,6 +413,116 @@ const paintFixedLayoutAnnotations = () => {
   return drawn
 }
 
+// Passages the model picked out. They are anchored by their words alone, on
+// letters and digits: the text they were picked from was extracted by other
+// code than this, and spacing, hyphens and quotation marks are where two
+// extractions differ. In a fixed-layout book paintFixedLayoutAnnotations
+// draws them along with the rest.
+const MARK_COLOR = '#4fb3a5'
+let marks = []
+
+const lettersOf = (doc) => {
+  const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT)
+  let text = ''
+  const map = []
+  while (walker.nextNode()) {
+    const node = walker.currentNode
+    if (/^(script|style)$/i.test(node.parentElement?.tagName ?? '')) continue
+    const value = node.nodeValue || ''
+    for (let i = 0; i < value.length; i++) {
+      if (!/[\p{L}\p{N}]/u.test(value[i])) continue
+      // One for one, or the map goes out of step.
+      text += value[i].toLowerCase()[0]
+      map.push({ node, offset: i })
+    }
+  }
+  return { text, map }
+}
+
+const rangeForMark = (doc, quote, letters = lettersOf(doc)) => {
+  const needle = Array.from({ length: quote.length }, (_, i) => quote[i])
+    .filter(c => /[\p{L}\p{N}]/u.test(c)).map(c => c.toLowerCase()[0]).join('')
+  const at = needle.length < 12 ? -1 : letters.text.indexOf(needle)
+  if (at === -1) return null
+  const first = letters.map[at]
+  const last = letters.map[at + needle.length - 1]
+  const range = doc.createRange()
+  range.setStart(first.node, first.offset)
+  range.setEnd(last.node, last.offset + 1)
+  return range
+}
+
+// What each overlayer has on it, so that a page turn does not draw it again.
+const drawnMarks = new WeakMap()
+const paintMarks = async () => {
+  const { Overlayer } = await import('./foliate-js/overlayer.js')
+  for (const { doc, overlayer, index } of view.renderer?.getContents?.() || []) {
+    if (!doc?.body || !overlayer) continue
+    const drawn = drawnMarks.get(overlayer) ?? new Set()
+    drawnMarks.set(overlayer, drawn)
+    for (const id of [...drawn]) {
+      if (marks.some(m => m.id === id)) continue
+      overlayer.remove(`mark:${id}`)
+      drawn.delete(id)
+    }
+    // A sentence can recur in another chapter, where it was not what was picked.
+    const missing = marks.filter(m => m.place === index && !drawn.has(m.id))
+    if (missing.length === 0) continue
+    const letters = lettersOf(doc)
+    for (const { id, quote } of missing) {
+      const range = rangeForMark(doc, quote, letters)
+      if (!range) continue
+      overlayer.add(`mark:${id}`, range, Overlayer.highlight, { color: MARK_COLOR })
+      drawn.add(id)
+    }
+  }
+}
+
+window.omabookSetMarks = (json) => {
+  try { marks = JSON.parse(json || '[]') } catch (e) { marks = [] }
+  schedulePaint()
+  return marks.length
+}
+
+view.addEventListener('show-annotation', (e) => {
+  const id = /^mark:(\d+)$/.exec(e.detail?.value ?? '')?.[1]
+  if (id) bridge?.pickMark(Number(id))
+})
+
+const goToMark = (mark) => view.isFixedLayout
+  ? view.goTo(mark.place)
+  : view.renderer.goTo({ index: mark.place, anchor: doc => rangeForMark(doc, mark.quote) ?? 0 })
+
+window.omabookGoToMark = (id) => {
+  const mark = marks.find(m => m.id === id)
+  if (mark) goToMark(mark).catch?.(e => console.warn('omabook: could not go to a mark', e))
+  return Boolean(mark)
+}
+
+// Where a mark is, as a CFI, for keeping it among the reader's own. The page
+// is turned to it first: a PDF has no text to look in until it is on screen.
+window.omabookKeepMark = (id) => {
+  (async () => {
+    const mark = marks.find(m => m.id === id)
+    if (!mark) { bridge.sendMarkAnchor(id, '', 0); return }
+    await goToMark(mark)
+    for (const deadline = Date.now() + 4000; Date.now() < deadline;) {
+      for (const { doc } of view.renderer?.getContents?.() || []) {
+        const range = doc?.body ? rangeForMark(doc, mark.quote) : null
+        if (!range) continue
+        bridge.sendMarkAnchor(id, view.getCFI(mark.place, range), view.lastLocation?.fraction ?? 0)
+        return
+      }
+      await new Promise(r => setTimeout(r, 100))
+    }
+    bridge.sendMarkAnchor(id, '', 0)
+  })().catch(e => {
+    console.error('omabook: could not anchor a mark', e)
+    bridge?.sendMarkAnchor(id, '', 0)
+  })
+  return true
+}
+
 // The rects are viewport coordinates, so they stop being true the moment the
 // page is re-laid out. A fixed-layout page does not scroll, but it does resize.
 // Always deferred, and coalesced. getClientRects() returns nothing until the
@@ -422,6 +536,7 @@ const schedulePaint = () => {
   fixedPaintTimer = setTimeout(() => {
     fixedPaintTimer = null
     paintFixedLayoutAnnotations()
+    paintMarks().catch(e => console.warn('omabook: could not paint marks', e))
   }, 80)
 }
 
@@ -451,6 +566,7 @@ view.addEventListener('relocate', (e) => {
   if (bridge) {
     bridge.pageChanged(cfi, fraction, visibleText(d), label, page)
     bridge.sectionChanged(d.tocItem?.href || '')
+    bridge.sectionShown(d.section?.current ?? currentIndex)
   }
 })
 

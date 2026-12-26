@@ -8,6 +8,10 @@ Rectangle {
     id: panel
 
     property AiReader assistant
+    property AiHighlights highlighter
+    /// The mark clicked in the text, listed first.
+    property int pickedMark: 0
+    property string markProblem: ""
     property var can: ({})
 
     readonly property bool busy: panel.assistant !== null && panel.assistant.busy
@@ -17,6 +21,8 @@ Rectangle {
     signal pageRequested()
     signal chapterRequested()
     signal asked(string question, string scope)
+    signal markOpened(int id)
+    signal markKept(int id)
 
     color: Theme.surface
 
@@ -146,6 +152,16 @@ Rectangle {
                         font.italic: true
                         wrapMode: Text.WordWrap
                     }
+                }
+
+                MarkList {
+                    Layout.fillWidth: true
+                    visible: panel.can.highlights === true
+                    highlighter: panel.highlighter
+                    picked: panel.pickedMark
+                    problem: panel.markProblem
+                    onOpened: (id) => panel.markOpened(id)
+                    onKept: (id) => { panel.markProblem = ""; panel.markKept(id) }
                 }
             }
         }

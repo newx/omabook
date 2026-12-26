@@ -14,6 +14,7 @@
 #include "core/ai/aiwire.h"
 #include "core/ai/bookvectors.h"
 #include "core/ai/features.h"
+#include "core/ai/highlighter.h"
 #include "core/ai/librarian.h"
 #include "core/ai/passages.h"
 #include "core/ai/prompts.h"
@@ -309,6 +310,72 @@ private slots:
         QCOMPARE(Librarian::readFiling(QStringLiteral("{\"category\":\"history\"}"), categories, tags,
                                        QStringLiteral("History"), {}).value().category, QString());
         QVERIFY(Librarian::readFiling(QStringLiteral("?"), categories, tags, QString(), {}).isErr());
+    }
+
+    void aQuoteIsFoundByItsLetters() {
+        const QString text = QStringLiteral("He said: \u201cThe  sea is\n deep and hyphen-\nated.\u201d Then he left.");
+        QCOMPARE(Highlighter::locate(text, QStringLiteral("the sea is deep and hyphenated")),
+                 QStringLiteral("The sea is deep and hyphen- ated.\u201d"));
+        QCOMPARE(Highlighter::locate(text, QStringLiteral("the ocean is deep and hyphenated")), QString());
+        QCOMPARE(Highlighter::locate(text, QStringLiteral("deep")), QString());
+        QCOMPARE(Highlighter::locate(QString(), QStringLiteral("the sea is deep")), QString());
+    }
+
+    void marksAreOnlyWhatTheBookSays() {
+        const QStringList pages { QStringLiteral("Nothing to see on this page."),
+                                  QStringLiteral("Tides follow the moon, and the sun a little.") };
+        const auto marks = Highlighter::read(
+            QStringLiteral("Sure: [{\"quote\":\"Tides follow the Moon and the sun\",\"note\":\"n\"},"
+                           "{\"quote\":\"Tides are caused by the moon.\",\"note\":\"made up\"},{\"quote\":\"Tides\"},7]"),
+            pages, 20, 12000);
+        QCOMPARE(marks.value().size(), 1);
+        QCOMPARE(marks.value().first().place, 21);
+        QCOMPARE(marks.value().first().quote, QStringLiteral("Tides follow the moon, and the sun"));
+        QVERIFY(Highlighter::read(QStringLiteral("[]"), pages, 0, 1).value().isEmpty());
+        QVERIFY(Highlighter::read(QStringLiteral("Nothing stands out."), pages, 0, 1).isErr());
+    }
+
+    void aBookIsReadInParts() {
+        const QStringList pages(41, QStringLiteral("x"));
+        QCOMPARE(Highlighter::partCount(pages, true), 3);
+        QCOMPARE(Highlighter::partCount(pages, false), 41);
+        QCOMPARE(Highlighter::partCount({}, true), 0);
+        QCOMPARE(Highlighter::placesIn(2, pages, true).size(), 1);
+        QVERIFY(!Highlighter::worthReading(pages.mid(0, 20)));
+
+        QString text;
+        while (text.size() < 40000)
+            text += QStringLiteral("A sentence of the usual sort, no. %1. ").arg(text.size());
+        QVERIFY(Highlighter::worthReading({ text }));
+        const QStringList chunks = Highlighter::chunks({ text });
+        QVERIFY(chunks.size() >= 3);
+        for (const QString &chunk : chunks) {
+            QVERIFY(chunk.size() <= Highlighter::kChunk * 5 / 4);
+            QVERIFY(chunk.startsWith(QStringLiteral("A sentence")) && chunk.endsWith(QLatin1Char('.')));
+        }
+        QCOMPARE(chunks.join(QLatin1Char(' ')), text.trimmed());
+        // Nowhere to cut is no reason to go round for ever.
+        QCOMPARE(Highlighter::chunks({ QString(30000, QLatin1Char('x')) }).join(QString()).size(), 30000);
+    }
+
+    void marksAreKeptApartFromNotes() {
+        auto db = Database::openForTest();
+        const qint64 book = addBook(*db, QStringLiteral("A"));
+        AiMarkStore store(db->connection());
+        QVERIFY(store.put(book, 3, { { 0, 3, QStringLiteral("q"), QString() }, { 0, 2, QStringLiteral("p"), QStringLiteral("n") } }).isOk());
+        QVERIFY(store.put(book, 4, {}).isOk());
+        QCOMPARE(store.partsRead(book).value(), (QSet<int> { 3, 4 }));
+        const QList<AiMark> marks = store.forBook(book).value();
+        QCOMPARE(marks.size(), 2);
+        QCOMPARE(marks.first().quote, QStringLiteral("p"));
+        QVERIFY(store.remove(marks.first().id).isOk());
+        QCOMPARE(store.forBook(book).value().size(), 1);
+        // The book went while the answer was on its way: nothing half done.
+        QVERIFY(store.put(999, 0, {}).isErr());
+        QVERIFY(store.put(book, 5, {}).isOk());
+        QVERIFY(store.forget(book).isOk());
+        QVERIFY(store.partsRead(book).value().isEmpty());
+        QVERIFY(store.forBook(book).value().isEmpty());
     }
 
     // Against a server of our own: the key travels, a busy provider is asked

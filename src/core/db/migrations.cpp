@@ -20,6 +20,7 @@ constexpr const char *kMigrations[] = {
     "009_wishlist",
     "010_device_sync",
     "011_ai",
+    "012_ai_highlights",
 };
 constexpr int kMigrationCount = sizeof(kMigrations) / sizeof(kMigrations[0]);
 

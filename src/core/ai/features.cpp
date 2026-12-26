@@ -29,6 +29,12 @@ const QList<AiFeature> &AiFeatures::all() {
                          "question sends the whole text to the similarity model, once; after that, only the "
                          "question and the passages that fit it."),
           true },
+        // Sends without being asked each time, so it waits to be switched on.
+        { QStringLiteral("highlights"), QStringLiteral("Highlights by AI"),
+          QStringLiteral("Marks the passages worth noticing, each with a short note, in a colour of its own. While "
+                         "you read, sends the chapter you are in and the next one, once each, without asking. The "
+                         "rest of a book only when you press the button."),
+          false },
         { QStringLiteral("similar"), QStringLiteral("Similar books"),
           QStringLiteral("On a book's page, the books most like it. When you press Compare books, sends the title, "
                          "author, tags and description of each book to the similarity model."),

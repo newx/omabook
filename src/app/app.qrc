@@ -21,6 +21,7 @@
         <file alias="Main.qml">qml/Main.qml</file>
         <file alias="NameDialog.qml">qml/NameDialog.qml</file>
         <file alias="NoteDialog.qml">qml/NoteDialog.qml</file>
+        <file alias="MarkList.qml">qml/MarkList.qml</file>
         <file alias="NotesView.qml">qml/NotesView.qml</file>
         <file alias="QueueHelp.qml">qml/QueueHelp.qml</file>
         <file alias="Reader.qml">qml/Reader.qml</file>

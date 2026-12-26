@@ -206,6 +206,8 @@ model hosts may keep it is a setting in your OpenRouter account.
   summaries are kept.
 - **Ask about a book.** By default it answers only from what you have read so far, so
   it cannot give the ending away.
+- **Highlights by AI**: the passages worth noticing, marked as you go with a short note.
+  Keep the ones you like. Off until you switch it on, because it sends chapters by itself.
 - **Similar books** on every book's page, by what the books are about.
 - **Ask your library**, in the sidebar. "What do I have on the history of science?"
   comes back as a short list with a reason for each, which you can keep as a shelf.
