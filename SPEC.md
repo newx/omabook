@@ -616,6 +616,26 @@ otherwise the main title has to appear as whole words in the book's title, autho
 or file name, and a short one ("Dune") must also be the entire main title or come
 with the author's surname. It works on local text only.
 
+### 5.18 Reading devices
+
+Off by default. When on, a small HTTP server (`src/core/serve`) listens on port
+8642 for as long as the window is open; there is no daemon (§6.1). One user,
+`omabook`, and a generated password kept in `keys.json`. Every request needs it,
+as HTTP Basic or as KOReader's `x-auth-user` and `x-auth-key` (an MD5 of the
+password). It is plain HTTP, and Settings says so.
+
+- **OPDS 1.2** at `/opds`: all, queue, reading, favorites, shelves, categories,
+  search, fifty to a page. Downloads are the file as imported, never the converted
+  copy, because its digest is what ties a device's progress to the book.
+- **KOReader progress sync** at `/syncs/progress`. A document is known by
+  KOReader's partial MD5, worked out the first time a device asks. A position
+  sent by a device is stored in its own terms (`device_progress`) and as a plain
+  fraction in `reading_progress`, where the reader opens at it. Whichever side
+  wrote last is what is handed out: the device's own pointer to another device,
+  or omabook's percentage with an empty pointer, which KOReader takes as "go by
+  the percentage". The two count pages differently, so this is close, not exact.
+- **Kobo's native sync is not here.** It is a different and undocumented protocol.
+
 ## 6. Process model, services, and the deferred server
 
 ### 6.1 No daemon, by construction
@@ -745,7 +765,7 @@ and the AUR; backup layer 1; and a handler for the bare file path that
 `Exec=omabook %f` passes.
 
 **Deferred, deliberately:** `omabook backup` layer 2; `omabook serve` and the
-PWA; OPDS and device sync; audiobooks; OCR.
+PWA; audiobooks; OCR.
 
 **Not coming back here.** The assistant, summaries, question answering, reading
 aloud and everything that talks to a model or a speech service live on

@@ -10,6 +10,7 @@
 #include <cstring>
 
 #include "bridge/bookdetailsmodel.h"
+#include "bridge/deviceserver.h"
 #include "bridge/librarymodel.h"
 #include "bridge/notesmodel.h"
 #include "bridge/onlinemetadata.h"
@@ -72,6 +73,7 @@ int main(int argc, char *argv[]) {
     qmlRegisterType<ReadingClock>(QML_URI, 1, 0, "ReadingClock");
     qmlRegisterType<ReadingStatsModel>(QML_URI, 1, 0, "ReadingStatsModel");
     qmlRegisterType<WishlistModel>(QML_URI, 1, 0, "WishlistModel");
+    qmlRegisterType<DeviceServer>(QML_URI, 1, 0, "DeviceServer");
     qmlRegisterType<SidebarModel>(QML_URI, 1, 0, "SidebarModel");
     qmlRegisterType<NotesModel>(QML_URI, 1, 0, "NotesModel");
     qmlRegisterType<ReaderBridge>(QML_URI, 1, 0, "ReaderBridge");

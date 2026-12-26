@@ -20,5 +20,5 @@ QString readerDir();
 
 // A file:// URL for the reader, with the book and start position attached.
 // Empty when readerDir() found nothing.
-QString readerUrl(const QString &bookPath, const QString &cfi);
+QString readerUrl(const QString &bookPath, const QString &cfi, double fraction = 0);
 } // namespace Assets

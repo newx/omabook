@@ -523,6 +523,8 @@ are each switched on by the user in Settings, act only when asked, and are
 listed here:
 
 - **Online book details** (`src/core/online`, `OnlineMetadata`): SPEC §5.14.
+- **Reading devices** (`src/core/serve`, `DeviceServer`): listens rather than
+  calls out, and only while the window is open. SPEC §5.18.
 
 **Adding another means meeting the same bar**: off by default, checked in C++
 rather than by hiding a button, and a sentence in Settings saying what is sent.

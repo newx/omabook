@@ -29,6 +29,10 @@ struct LibraryFilter {
     static LibraryFilter category(qint64 categoryId) { return LibraryFilter{Kind::Category, categoryId}; }
     static LibraryFilter tag(qint64 tagId) { return LibraryFilter{Kind::Tag, tagId}; }
     static LibraryFilter shelf(qint64 shelfId) { return LibraryFilter{Kind::Shelf, shelfId}; }
+
+    // "all", "favorites", "category:<id>" and so on. Unknown input falls back
+    // to All rather than showing nothing, which would look like data loss.
+    static LibraryFilter parse(const QString &text);
 };
 
 // How a library listing is ordered.

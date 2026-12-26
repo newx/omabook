@@ -16,41 +16,6 @@ namespace {
 
 const QString LIBRARY_FOLDER_KEY = QStringLiteral("library_folder");
 
-// Parse the string QML sends into a filter. Unknown input falls back to All
-// rather than showing nothing, which would look like data loss.
-LibraryFilter parseFilter(const QString &text) {
-    if (text == QStringLiteral("favorites"))
-        return LibraryFilter::favorites();
-    if (text == QStringLiteral("reading"))
-        return LibraryFilter::reading();
-    if (text == QStringLiteral("queue"))
-        return LibraryFilter::queue();
-    if (text == QStringLiteral("completed"))
-        return LibraryFilter::completed();
-    if (text == QStringLiteral("archived"))
-        return LibraryFilter::archived();
-
-    if (text.startsWith(QStringLiteral("category:"))) {
-        bool ok = false;
-        const qint64 id = text.mid(9).toLongLong(&ok);
-        if (ok)
-            return LibraryFilter::category(id);
-    }
-    if (text.startsWith(QStringLiteral("tag:"))) {
-        bool ok = false;
-        const qint64 id = text.mid(4).toLongLong(&ok);
-        if (ok)
-            return LibraryFilter::tag(id);
-    }
-    if (text.startsWith(QStringLiteral("shelf:"))) {
-        bool ok = false;
-        const qint64 id = text.mid(6).toLongLong(&ok);
-        if (ok)
-            return LibraryFilter::shelf(id);
-    }
-    return LibraryFilter::all();
-}
-
 } // namespace
 
 LibraryModel::LibraryModel(QObject *parent) : QAbstractListModel(parent) {
@@ -153,7 +118,7 @@ void LibraryModel::reload() {
             break;
         }
     } else {
-        const Result<QList<Book>> loaded = repo.list(parseFilter(m_filter), BookSort::RecentlyAdded);
+        const Result<QList<Book>> loaded = repo.list(LibraryFilter::parse(m_filter), BookSort::RecentlyAdded);
         if (loaded.isErr()) {
             qWarning("could not list books: %s", qUtf8Printable(loaded.error().message));
             setStatusLine(QStringLiteral("could not list books: %1").arg(loaded.error().message));
@@ -226,7 +191,7 @@ void LibraryModel::moveQueued(int from, int to) {
     // Guarded to the raw, unfiltered, unsearched queue on purpose: every
     // other listing is ordered by the database, so a move there would be
     // undone by the next reload.
-    const bool showingQueue = parseFilter(m_filter).kind == LibraryFilter::Kind::Queue
+    const bool showingQueue = LibraryFilter::parse(m_filter).kind == LibraryFilter::Kind::Queue
         && m_search.trimmed().isEmpty();
     if (!showingQueue)
         return;
@@ -311,7 +276,9 @@ QString LibraryModel::readerUrlFor(qint64 bookId, const QString &targetCfi) cons
             cfi = *position.value();
     }
 
-    return Assets::readerUrl(found.value()->readablePath(), cfi);
+    // With no position but some progress, it was read on another device, which
+    // could only say how far (SPEC §5.18).
+    return Assets::readerUrl(found.value()->readablePath(), cfi, found.value()->progress);
 }
 
 void LibraryModel::importDirectory(const QString &path) {
