@@ -517,12 +517,14 @@ crash surfaced months later.
 
 ## The network, and services
 
-Out of the box this branch talks to nothing: no model, no speech backend, no
-telemetry, and the app behaves identically with the cable out. The exceptions
+Out of the box this branch talks to nothing: no model, no telemetry, and the app behaves identically with the cable out. The exceptions
 are each switched on by the user in Settings, act only when asked, and are
 listed here:
 
 - **Online book details** (`src/core/online`, `OnlineMetadata`): SPEC §5.14.
+- **AI** (`src/core/ai`, `AiSettings`): one switch, then one per feature, on the
+  reader's own key. Every feature asks `AiSettings::allows()` before it sends
+  anything. A new one is an entry in `AiFeatures::all()`. SPEC §5.5.
 - **Reading devices** (`src/core/serve`, `DeviceServer`): listens rather than
   calls out, and only while the window is open. SPEC §5.18.
 
@@ -530,7 +532,7 @@ listed here:
 rather than by hiding a button, and a sentence in Settings saying what is sent.
 Parsing and URL building go in core as pure functions; the front end makes the
 request. Base addresses are overridable by environment
-(`OMABOOK_OPENLIBRARY_URL`, `OMABOOK_COVERS_URL`, `OMABOOK_GOOGLE_BOOKS_URL`) so
+(`OMABOOK_OPENROUTER_URL`, `OMABOOK_OPENLIBRARY_URL`, `OMABOOK_COVERS_URL`, `OMABOOK_GOOGLE_BOOKS_URL`) so
 that nothing has to be tested against somebody else's server. Keys go through
 `KeyStore`, never the settings table.
 

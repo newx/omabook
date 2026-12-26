@@ -4,11 +4,11 @@ A book library and reader for Omarchy, built with Qt Quick and C++. Reads EPUB,
 PDF, MOBI and AZW3, follows your system light/dark theme, and keeps your reading
 position, highlights and notes as you go.
 
-**This branch has no AI.** No assistant, no summaries, no question answering, no
-reading aloud, and nothing that talks to a model or a speech service - see
-*AI features branch* below. The books, the database and the covers are
-local, and out of the box it reaches the network for nothing at all. Two
-things can, and both are off until you switch them on: looking a book up online,
+**The AI is optional and off.** One switch in Settings turns it on, each feature has
+its own switch below that, and it runs on your own key - see *AI features* below.
+The books, the database and the covers are
+local, and out of the box it reaches the network for nothing at all. Three
+things can, and all are off until you switch them on: AI, looking a book up online,
 and sharing with your reading devices.
 
 ![The library, a grid of book covers](docs/screenshots/library.png)
@@ -190,6 +190,15 @@ The images above are regenerated with `bin/screenshots`, which needs Wayland
 and Hyprland — it launches each screen and crops the compositor's output to the
 window.
 
+## AI features
+
+**Settings → AI**. Switch it on, paste an [OpenRouter](https://openrouter.ai/keys)
+key, and choose which features you want. The key is kept in a file of its own that
+only you can read. Both models can be changed, and Settings shows what they cost.
+
+Text from your books goes to OpenRouter when a feature needs it, and only then. Which
+model hosts may keep it is a setting in your OpenRouter account.
+
 ## Requirements
 
 Qt 6 (`qt6-base`, `qt6-declarative`, `qt6-webengine`, `qt6-webchannel`,
@@ -232,16 +241,8 @@ reinstall — or point `OMABOOK_READER_DIR` at the checkout.
 
 ## Branches
 
-`main-with-ai-features` is the full application: an assistant in the reader,
-questions answered from the whole library, page summaries, and reading aloud
-with automatic page turns.
-
-**main branch removes all of it**, and it is a real reduction rather than a
-hidden switch. Around 4,200 lines of C++ and three QML screens are gone, along
-with the dependencies on `qt6-multimedia`, `qt6-multimedia-ffmpeg` and
-`qt6-speech`. Migration 006 drops the embedding and summary tables too, which on
-a fully indexed library took the database from 45 MB to 212 KB.
-
+`main-with-ai-features` is this one. `main` is the same application without anything
+in *AI features*.
 
 ## History
 

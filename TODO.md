@@ -220,13 +220,9 @@ and it is the cheapest place to be wrong.
 
 ---
 
-## Phase P3 — Speech and AI core — **removed on this branch**
+## Phase P3 — AI, on the reader's own key
 
-Built in full, then deleted here along with the features it served (SPEC §5.4
-to §5.8). It stands on `main-with-ai-features`: the Kokoro client and sentence
-chunker, Ollama and Anthropic, the work policy and its AC-power detection,
-vectors and cosine, the prompts, the indexer and the assistant. 53 of the
-suite's tests went with it.
+- [x] One switch and one per feature, OpenRouter client, key and models in Settings (§5.5)
 
 ## Phase P4 — Application shell
 
