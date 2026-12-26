@@ -17,11 +17,39 @@ ApplicationWindow {
     SidebarModel { id: sidebarData }
     ThemeModel { id: themeModel }
     NotesModel { id: notesModel }
+    BookDetailsModel {
+        id: bookDetails
+        onLibraryChanged: { library.reload(); sidebarData.reload() }
+    }
 
     // Which view the content area shows. Some sidebar rows are destinations
     // rather than library filters, so they are tracked separately.
     property bool showingNotes: sidebarView.current === "notes"
     property bool showingSettings: sidebarView.current === "settings"
+    /// A book's own page, over whichever list it was opened from.
+    property bool showingDetails: false
+
+    function openDetails(bookId) {
+        bookDetails.load(bookId)
+        window.showingDetails = bookDetails.book_id > 0
+        if (window.showingDetails) detailsView.forceActiveFocus()
+    }
+
+    function closeDetails() {
+        window.showingDetails = false
+        detailsView.editing = false
+        grid.forceActiveFocus()
+    }
+
+    // Taking a book off a page that is showing it.
+    function refreshDetails() { if (window.showingDetails) bookDetails.reload() }
+
+    function reportSidebar(problem) {
+        if (problem !== "") console.warn("sidebar:", problem)
+        library.reload()
+        sidebarData.reload()
+        refreshDetails()
+    }
     /// The queue is the one list ordered by hand, so it alone can be dragged.
     property bool showingQueue: sidebarView.current === "queue" && library.search === ""
     /// True while a card is being dragged: the grid must stop flicking, or it
@@ -46,6 +74,7 @@ ApplicationWindow {
         library.reload()
         sidebarData.reload()
         notesModel.reload()
+        refreshDetails()
     }
 
     function reloadSidebar() { sidebarData.reload() }
@@ -63,11 +92,13 @@ ApplicationWindow {
     function toggleFavoriteAndRefreshSidebar(bookId) {
         library.toggleFavorite(bookId)
         reloadSidebar()
+        refreshDetails()
     }
 
     function toggleQueuedAndRefreshSidebar(bookId) {
         library.toggleQueued(bookId)
         reloadSidebar()
+        refreshDetails()
     }
 
     // Removing cannot be undone, and the delete button sits beside two that
@@ -96,6 +127,7 @@ ApplicationWindow {
     // gives --probe-keys the exact same guarded call to drive, instead of a
     // second copy of the guard that could drift out of sync with the real one.
     readonly property bool librarySafe: !readerLoader.active && !confirmDelete.opened
+                                       && !renameDialog.opened && !window.showingDetails
     readonly property bool globalShortcutsAllowed: librarySafe && !sidebarView.searchField.hasFocus
 
     /// "s": jump to the sidebar. Returns whether it actually fired, so a
@@ -153,6 +185,10 @@ ApplicationWindow {
         var showIdx = Qt.application.arguments.indexOf("--show")
         if (showIdx !== -1 && showIdx + 1 < Qt.application.arguments.length)
             sidebarView.pick(Qt.application.arguments[showIdx + 1])
+
+        var detailsIdx = Qt.application.arguments.indexOf("--details")
+        if (detailsIdx !== -1 && detailsIdx + 1 < Qt.application.arguments.length)
+            window.openDetails(parseInt(Qt.application.arguments[detailsIdx + 1]))
 
         var openIdx = Qt.application.arguments.indexOf("--open")
         if (openIdx !== -1 && openIdx + 1 < Qt.application.arguments.length)
@@ -603,7 +639,16 @@ ApplicationWindow {
             model: sidebarData
             busy: library.busy
             noteCount: notesModel.count
+            onEditRequested: (filter, name) => {
+                renameDialog.filter = filter
+                renameDialog.heading = filter.startsWith("tag:") ? "Tag" : "Category"
+                renameDialog.hint = "A name that is already in use merges the two. "
+                    + "Deleting it leaves its books in the library."
+                renameDialog.show(name)
+            }
+            onBookDropped: (filter, bookId) => window.reportSidebar(sidebarData.assignBook(filter, bookId))
             onFilterPicked: (filter) => {
+                window.showingDetails = false
                 if (filter === "notes") {
                     notesModel.book_id = 0
                     notesModel.reload()
@@ -614,7 +659,9 @@ ApplicationWindow {
                 }
             }
             onSearched: (query) => {
-                if (sidebarView.current === "notes") sidebarView.current = "all"
+                window.showingDetails = false
+                // Neither of these is a list, so a search needs one to show in.
+                if (window.showingNotes || window.showingSettings) sidebarView.current = "all"
                 library.setSearchAndReload(query)
             }
             onImportRequested: folderDialog.open()
@@ -629,7 +676,7 @@ ApplicationWindow {
             ColumnLayout {
                 anchors.fill: parent
                 spacing: 0
-                visible: !window.showingNotes && !window.showingSettings
+                visible: !window.showingNotes && !window.showingSettings && !window.showingDetails
 
                 QueueHelp {
                     Layout.fillWidth: true
@@ -688,6 +735,9 @@ ApplicationWindow {
                                 event.accepted = true
                             } else if (event.key === Qt.Key_F) {
                                 focusedCell.card.favoriteToggled()
+                                event.accepted = true
+                            } else if (event.key === Qt.Key_I) {
+                                focusedCell.card.detailsRequested()
                                 event.accepted = true
                             } else if (event.key === Qt.Key_Q) {
                                 focusedCell.card.queueToggled()
@@ -775,6 +825,19 @@ ApplicationWindow {
                                     onActiveChanged: window.queueDragging = active
                                 }
 
+                                // Everywhere but the queue, dragging a book
+                                // means filing it: onto a category or a tag.
+                                DragHandler {
+                                    enabled: !window.showingQueue
+                                    target: null
+                                    onActiveChanged: {
+                                        window.queueDragging = active
+                                        if (!active) window.dropBook()
+                                    }
+                                    onCentroidChanged: if (active) window.carryBook(
+                                        cell.model.bookId, cell.model.title, centroid.scenePosition)
+                                }
+
                                 // While dragged, the card belongs to the view
                                 // rather than to its cell, so the cell can be
                                 // moved out from under it without dragging the
@@ -793,6 +856,7 @@ ApplicationWindow {
                                 onFavoriteToggled: window.toggleFavoriteAndRefreshSidebar(cell.model.bookId)
                                 onQueueToggled: window.toggleQueuedAndRefreshSidebar(cell.model.bookId)
                                 onDeleteRequested: window.requestDeleteBook(cell.model.bookId, cell.model.title)
+                                onDetailsRequested: window.openDetails(cell.model.bookId)
                             }
                         }
                     }
@@ -821,21 +885,87 @@ ApplicationWindow {
 
             NotesView {
                 anchors.fill: parent
-                visible: window.showingNotes
+                visible: window.showingNotes && !window.showingDetails
                 model: notesModel
                 onOpenBook: (bookId, cfi) => readerLoader.open(bookId, cfi)
+            }
+
+            DetailsView {
+                id: detailsView
+                anchors.fill: parent
+                visible: window.showingDetails
+                details: bookDetails
+                onCloseRequested: window.closeDetails()
+                onReadRequested: (bookId) => readerLoader.open(bookId)
+                onFavoriteToggled: (bookId) => window.toggleFavoriteAndRefreshSidebar(bookId)
+                onQueueToggled: (bookId) => window.toggleQueuedAndRefreshSidebar(bookId)
+                onDeleteRequested: (bookId, title) => window.requestDeleteBook(bookId, title)
+                onFilterPicked: (filter) => sidebarView.pick(filter)
             }
 
             // Built when first opened, and torn down when left, like the
             // reader loader below.
             Loader {
                 anchors.fill: parent
-                active: window.showingSettings
+                active: window.showingSettings && !window.showingDetails
                 visible: active
                 source: "SettingsView.qml"
                 onLoaded: item.library = library
             }
         }
+    }
+
+    NameDialog {
+        id: renameDialog
+        property string filter: ""
+        removable: true
+        onSaved: (name) => window.reportSidebar(sidebarData.renameEntry(filter, name))
+        onRemoveRequested: {
+            var gone = renameDialog.filter
+            window.reportSidebar(sidebarData.removeEntry(gone))
+            if (sidebarView.current === gone) sidebarView.pick("all")
+        }
+    }
+
+    // What follows the pointer while a book is dragged to the sidebar. The card
+    // itself cannot leave: the grid clips it at its own edge.
+    Rectangle {
+        id: dragProxy
+        property int bookId: -1
+        property string title: ""
+        parent: Overlay.overlay
+        visible: Drag.active
+        width: Math.min(proxyLabel.implicitWidth + 24, 240)
+        height: 30
+        radius: Theme.radius
+        color: Theme.surface
+        border.width: 1
+        border.color: Theme.accent
+        Drag.hotSpot.x: 8
+        Drag.hotSpot.y: 8
+        Drag.source: dragProxy
+        Label {
+            id: proxyLabel
+            anchors { fill: parent; leftMargin: 12; rightMargin: 12 }
+            verticalAlignment: Text.AlignVCenter
+            text: dragProxy.title
+            color: Theme.text
+            elide: Text.ElideRight
+            font.pixelSize: 12
+        }
+    }
+
+    function carryBook(bookId, title, scenePoint) {
+        dragProxy.bookId = bookId
+        dragProxy.title = title
+        dragProxy.x = scenePoint.x - 8
+        dragProxy.y = scenePoint.y - 8
+        dragProxy.Drag.active = true
+    }
+
+    function dropBook() {
+        dragProxy.Drag.drop()
+        dragProxy.Drag.active = false
     }
 
     ConfirmDialog {
@@ -844,6 +974,7 @@ ApplicationWindow {
         confirmText: "Remove"
         onConfirmed: {
             library.deleteBook(confirmDelete.pendingId)
+            if (bookDetails.book_id === confirmDelete.pendingId) window.closeDetails()
             sidebarData.reload()
             notesModel.reload()
         }

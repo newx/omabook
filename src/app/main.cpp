@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <cstring>
 
+#include "bridge/bookdetailsmodel.h"
 #include "bridge/librarymodel.h"
 #include "bridge/notesmodel.h"
 #include "bridge/readerbridge.h"
@@ -63,6 +64,7 @@ int main(int argc, char *argv[]) {
     // state (SPEC 5.13), which a context property could not do.
     qmlRegisterType<ThemeModel>(QML_URI, 1, 0, "ThemeModel");
     qmlRegisterType<LibraryModel>(QML_URI, 1, 0, "LibraryModel");
+    qmlRegisterType<BookDetailsModel>(QML_URI, 1, 0, "BookDetailsModel");
     qmlRegisterType<SidebarModel>(QML_URI, 1, 0, "SidebarModel");
     qmlRegisterType<NotesModel>(QML_URI, 1, 0, "NotesModel");
     qmlRegisterType<ReaderBridge>(QML_URI, 1, 0, "ReaderBridge");

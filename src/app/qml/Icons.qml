@@ -52,5 +52,13 @@ QtObject {
         "M4 8 H10 M14.4 8 H20 M10 8 A2.2 2.2 0 0 1 14.4 8 A2.2 2.2 0 0 1 10 8 Z " +
         "M4 16 H13 M17.4 16 H20 M13 16 A2.2 2.2 0 0 1 17.4 16 A2.2 2.2 0 0 1 13 16 Z"
 
+    // About this book: an i in a circle. Bare, it reads as the figure one.
+    readonly property string info:
+        "M12 3 A9 9 0 0 1 12 21 A9 9 0 0 1 12 3 Z M12 11 V16.6 M12 7.4 V7.9"
+
+    // Archived: a lidded box.
+    readonly property string archive:
+        "M3.5 4.5 H20.5 V8.5 H3.5 Z M5 8.5 V19.5 H19 V8.5 M9.5 12.5 H14.5"
+
     readonly property string plus: "M12 5 V19 M5 12 H19"
 }

@@ -3,13 +3,17 @@
         <file alias="AppearancePopup.qml">qml/AppearancePopup.qml</file>
         <file alias="BookCard.qml">qml/BookCard.qml</file>
         <file alias="BrandMark.qml">qml/BrandMark.qml</file>
+        <file alias="Chip.qml">qml/Chip.qml</file>
         <file alias="ChoiceRow.qml">qml/ChoiceRow.qml</file>
         <file alias="ConfirmDialog.qml">qml/ConfirmDialog.qml</file>
         <file alias="ContentsPanel.qml">qml/ContentsPanel.qml</file>
+        <file alias="DetailsView.qml">qml/DetailsView.qml</file>
+        <file alias="Field.qml">qml/Field.qml</file>
         <file alias="FlatButton.qml">qml/FlatButton.qml</file>
         <file alias="IconButton.qml">qml/IconButton.qml</file>
         <file alias="Icons.qml">qml/Icons.qml</file>
         <file alias="Main.qml">qml/Main.qml</file>
+        <file alias="NameDialog.qml">qml/NameDialog.qml</file>
         <file alias="NoteDialog.qml">qml/NoteDialog.qml</file>
         <file alias="NotesView.qml">qml/NotesView.qml</file>
         <file alias="QueueHelp.qml">qml/QueueHelp.qml</file>

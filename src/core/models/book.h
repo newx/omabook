@@ -115,6 +115,37 @@ struct Book {
     static QStringList decodeAuthors(const QString &json);
 };
 
+// The rest of what is stored about one book. Kept off Book because a grid of
+// hundreds never shows it; read for the details page only.
+struct BookDetails {
+    Book book;
+    QString publisher;
+    QString publishedDate;
+    QString language;
+    QString isbn13;
+    QString series;
+    std::optional<double> seriesIndex;
+    qint64 pageCount = 0; // 0 = unknown
+    QString categoryName;
+    QString startedAt;
+    QString completedAt;
+    bool isArchived = false;
+};
+
+// What the details page may change. Everything else about a book is either
+// its identity or a consequence of reading it.
+struct BookEdit {
+    QString title;
+    QStringList authors;
+    QString description;
+    QString publisher;
+    QString publishedDate;
+    QString language;
+    QString isbn13;
+    QString series;
+    std::optional<double> seriesIndex;
+};
+
 // The fields required to create a book. Separate from Book so that
 // constructing one cannot invent an id or a progress.
 struct NewBook {

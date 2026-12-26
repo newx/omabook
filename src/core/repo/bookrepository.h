@@ -15,7 +15,7 @@
 // do not. A C++ enum cannot carry a payload, so this is a small struct instead
 // -- `id` is meaningful only for those two.
 struct LibraryFilter {
-    enum class Kind { All, Favorites, Reading, Queue, Completed, Category, Tag };
+    enum class Kind { All, Favorites, Reading, Queue, Completed, Archived, Category, Tag };
 
     Kind kind = Kind::All;
     qint64 id = 0;
@@ -25,6 +25,7 @@ struct LibraryFilter {
     static LibraryFilter reading() { return LibraryFilter{Kind::Reading, 0}; }
     static LibraryFilter queue() { return LibraryFilter{Kind::Queue, 0}; }
     static LibraryFilter completed() { return LibraryFilter{Kind::Completed, 0}; }
+    static LibraryFilter archived() { return LibraryFilter{Kind::Archived, 0}; }
     static LibraryFilter category(qint64 categoryId) { return LibraryFilter{Kind::Category, categoryId}; }
     static LibraryFilter tag(qint64 tagId) { return LibraryFilter{Kind::Tag, tagId}; }
 };
@@ -43,6 +44,7 @@ struct FilterCounts {
     qint64 reading = 0;
     qint64 queue = 0;
     qint64 completed = 0;
+    qint64 archived = 0;
 };
 
 // The matches plus how they were found -- a search box may want to tell the
@@ -67,7 +69,8 @@ public:
     explicit BookRepository(QSqlDatabase &db) : m_db(db) { }
 
     // Every non-archived book matching `filter`, in `sort` order -- except
-    // the Queue filter, which always uses its own hand-ordered sequence.
+    // the Queue filter, which always uses its own hand-ordered sequence, and
+    // the Archived filter, which is the one place archived books appear.
     Result<QList<Book>> list(const LibraryFilter &filter, BookSort sort) const;
 
     // Exactly these books, in exactly this order -- used where the id
@@ -107,6 +110,22 @@ public:
     // first sight, and -> finished past COMPLETION_THRESHOLD (SPEC §5.8).
     Result<void> saveProgress(qint64 bookId, const QString &position, double fraction);
 
+    // Everything stored about one book, for its details page.
+    Result<std::optional<BookDetails>> details(qint64 bookId) const;
+
+    // Rewrite the editable fields. An empty title is refused; any other empty
+    // field clears what was there.
+    Result<void> updateDetails(qint64 bookId, const BookEdit &edit);
+
+    // Set where a book sits in the reading lifecycle by hand. Finishing takes
+    // it out of the queue; going back to unread forgets the reading dates but
+    // keeps the position, so "read again" does not lose the place.
+    Result<void> setStatus(qint64 bookId, BookStatus status);
+
+    // Hide a book from every listing except Archived, or bring it back.
+    // Nothing about it is lost, and re-importing its folder leaves it hidden.
+    Result<void> setArchived(qint64 bookId, bool archived);
+
     // Re-record how usable a book's text is. Import is idempotent by
     // content hash, so a smarter assessment does not reach books already
     // imported -- they have to be refreshed deliberately.
@@ -124,6 +143,10 @@ public:
     static QString ftsQuery(const QString &query);
 
 private:
+    // Soft-remove from the queue because the book is done, which history can
+    // tell apart from having changed one's mind (SPEC §5.10).
+    Result<void> finishQueued(qint64 bookId);
+
     Result<QList<Book>> searchFts(const QString &query, BookSort sort) const;
     Result<QList<Book>> searchSubstring(const QString &query, BookSort sort) const;
 

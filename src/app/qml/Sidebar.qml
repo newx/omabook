@@ -14,6 +14,8 @@ FocusScope {
 
     signal filterPicked(string filter)
     signal importRequested()
+    signal editRequested(string filter, string name)
+    signal bookDropped(string filter, int bookId)
     signal searched(string query)
     /// Escape while a row has keyboard focus, as opposed to the search field,
     /// which already handles its own Escape. Main.qml owns `library`, so it is
@@ -33,13 +35,16 @@ FocusScope {
     // one flat list. Three Repeaters build the visible rows, but keyboard
     // navigation needs a single index across all of them, so it is computed
     // here once rather than re-derived in each section.
-    readonly property var mainEntries: [
+    readonly property var mainEntries: allMainEntries.filter((e) => e.id !== "archived" || e.count > 0)
+    readonly property var allMainEntries: [
         { id: "all",       name: "All",           icon: Icons.grid,     count: sidebar.model ? sidebar.model.count_all : 0 },
         { id: "favorites", name: "Favorites",     icon: Icons.heart,    count: sidebar.model ? sidebar.model.count_favorites : 0 },
         { id: "reading",   name: "Reading",       icon: Icons.bookOpen, count: sidebar.model ? sidebar.model.count_reading : 0 },
         { id: "queue",     name: "Reading queue", icon: Icons.bookmark, count: sidebar.model ? sidebar.model.count_queue : 0 },
         { id: "completed", name: "Completed",     icon: Icons.check,    count: sidebar.model ? sidebar.model.count_completed : 0 },
         { id: "notes",     name: "Highlights & notes", icon: Icons.pencil, count: sidebar.noteCount },
+        // Only once there is something in it: most libraries never archive.
+        { id: "archived",  name: "Archived",      icon: Icons.archive,  count: sidebar.model ? sidebar.model.count_archived : 0 },
         { id: "settings",  name: "Settings",      icon: Icons.sliders }
     ]
     readonly property var categoryEntries: sidebar.parseList(sidebar.model ? sidebar.model.categories_json : "[]")
@@ -210,6 +215,9 @@ FocusScope {
                 focusedIndex: sidebar.focusedIndex
                 baseIndex: sidebar.categoriesBaseIndex
                 onPicked: (filter) => sidebar.pick(filter)
+                editable: true
+                onEditRequested: (filter, name) => sidebar.editRequested(filter, name)
+                onBookDropped: (filter, bookId) => sidebar.bookDropped(filter, bookId)
             }
 
             SidebarSection {
@@ -222,6 +230,9 @@ FocusScope {
                 focusedIndex: sidebar.focusedIndex
                 baseIndex: sidebar.tagsBaseIndex
                 onPicked: (filter) => sidebar.pick(filter)
+                editable: true
+                onEditRequested: (filter, name) => sidebar.editRequested(filter, name)
+                onBookDropped: (filter, bookId) => sidebar.bookDropped(filter, bookId)
             }
 
             Item { Layout.preferredHeight: Theme.pad }

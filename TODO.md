@@ -402,8 +402,8 @@ In rough order of value.
 - [ ] Re-read metadata for books already imported. Import is idempotent by
       content hash, so a fixed extractor does not retroactively improve existing
       rows — they must be deliberately refreshed
-- [ ] Manual tag and category editing
-- [ ] Arrow left/right for previous/next page
+- [x] Manual tag and category editing, a page per book, mark finished, archive
+- [x] Arrow left/right for previous/next page
 - [ ] Match the active Omarchy theme's accent beyond dark/light
 - [ ] Reading statistics; smart shelves
 - [ ] Propose `omabook` for the `[omarchy]` repository once it has users (§7.5)

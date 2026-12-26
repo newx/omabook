@@ -80,6 +80,14 @@ The sidebar holds **All**, **Favorites**, **Reading**, **Reading queue**,
 tag. The reading queue is the one list ordered by hand: drag a cover onto
 another to move it.
 
+Every book has its own page, behind the *i* on its card. Edit its title,
+authors, series and the rest there, file it under a category, add and remove
+tags, mark it finished or set it aside, or archive it: an archived book leaves
+every list but **Archived**, and loses nothing.
+
+Drag a cover onto a category or tag in the sidebar to file it there. Right click
+one to rename or delete it; renaming onto a name already in use merges the two.
+
 Search is full text over title, authors, description, series and publisher,
 matching as you type, so "mob" finds *Moby-Dick* before the word is finished.
 Accents are folded, so "calculo" finds *Cálculo*. Punctuation never breaks it:
@@ -102,6 +110,7 @@ The library is navigable without the mouse.
 | `o`, `Enter` | books | Open the focused book |
 | `f` | books | Favourite it |
 | `q` | books | Put it in the reading queue |
+| `i` | books | Open its page |
 | `d`, `Delete` | books | Remove it, behind a confirmation |
 | `Escape` | anywhere | Leave the search field, or close the book |
 

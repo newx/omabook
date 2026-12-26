@@ -38,6 +38,114 @@ class RepoTest : public QObject {
 private slots:
     void initTestCase() { QStandardPaths::setTestModeEnabled(true); }
 
+    // --- Details, status, archive, taxonomy editing ------------------------
+
+    void editingDetailsRewritesTheFieldsAndTheSearchIndex() {
+        auto db = Database::openForTest();
+        BookRepository repo(db->connection());
+        const qint64 id = repo.insert(makeBook(QStringLiteral("Unititled"), QStringLiteral("/b/u"),
+                                               QStringLiteral("h"))).value();
+        BookEdit edit;
+        edit.title = QStringLiteral("  Flatland ");
+        edit.authors = QStringList { QStringLiteral("Edwin Abbott") };
+        edit.series = QStringLiteral("Dimensions");
+        edit.seriesIndex = 1.5;
+        QVERIFY(repo.updateDetails(id, edit).isOk());
+
+        const BookDetails details = *repo.details(id).value();
+        QCOMPARE(details.book.title, QStringLiteral("Flatland"));
+        QCOMPARE(details.book.authors, edit.authors);
+        QCOMPARE(*details.seriesIndex, 1.5);
+        QCOMPARE(repo.search(QStringLiteral("abbott"), BookSort::Title).value().books.size(), 1);
+
+        edit.title = QStringLiteral("  ");
+        QVERIFY(repo.updateDetails(id, edit).isErr());
+        QCOMPARE(repo.details(id).value()->book.title, QStringLiteral("Flatland"));
+        QVERIFY(!repo.details(9999).value().has_value());
+    }
+
+    void finishingByHandOrByReadingLeavesTheQueue() {
+        auto db = Database::openForTest();
+        BookRepository repo(db->connection());
+        const qint64 a = repo.insert(makeBook(QStringLiteral("A"), QStringLiteral("/a"), QStringLiteral("a"))).value();
+        const qint64 b = repo.insert(makeBook(QStringLiteral("B"), QStringLiteral("/b"), QStringLiteral("b"))).value();
+        repo.toggleQueued(a);
+        repo.toggleQueued(b);
+
+        QVERIFY(repo.setStatus(a, BookStatus::Finished).isOk());
+        QVERIFY(repo.saveProgress(b, QStringLiteral("x"), 0.99).isOk());
+        QCOMPARE(repo.counts().value().queue, qint64(0));
+        QCOMPARE(repo.counts().value().completed, qint64(2));
+
+        QSqlQuery reason(db->connection());
+        QVERIFY(reason.exec(QStringLiteral("SELECT COUNT(*) FROM queue_items WHERE removal_reason = 'completed'")));
+        QVERIFY(reason.next());
+        QCOMPARE(reason.value(0).toInt(), 2);
+
+        QVERIFY(!repo.details(a).value()->completedAt.isEmpty());
+        QVERIFY(repo.setStatus(a, BookStatus::Unread).isOk());
+        QVERIFY(repo.details(a).value()->completedAt.isEmpty());
+    }
+
+    void anArchivedBookIsOnlyInTheArchive() {
+        auto db = Database::openForTest();
+        BookRepository repo(db->connection());
+        const NewBook book = makeBook(QStringLiteral("Hidden"), QStringLiteral("/h"), QStringLiteral("h"));
+        const qint64 id = repo.insert(book).value();
+        repo.toggleQueued(id);
+        QVERIFY(repo.setArchived(id, true).isOk());
+
+        QCOMPARE(repo.list(LibraryFilter::all(), BookSort::Title).value().size(), 0);
+        QCOMPARE(repo.list(LibraryFilter::archived(), BookSort::Title).value().size(), 1);
+        QCOMPARE(repo.search(QStringLiteral("hidden"), BookSort::Title).value().books.size(), 0);
+        QCOMPARE(repo.counts().value().archived, qint64(1));
+        // The badge has to agree with the list it counts.
+        QCOMPARE(repo.counts().value().queue, qint64(0));
+        // Importing its folder again must not bring it back.
+        QCOMPARE(repo.insert(book).value(), id);
+        QCOMPARE(repo.counts().value().all, qint64(0));
+
+        QVERIFY(repo.setArchived(id, false).isOk());
+        QCOMPARE(repo.list(LibraryFilter::all(), BookSort::Title).value().size(), 1);
+    }
+
+    void renamingOntoAnExistingNameMerges() {
+        auto db = Database::openForTest();
+        BookRepository books(db->connection());
+        CategoryRepository categories(db->connection());
+        TagRepository tags(db->connection());
+        const qint64 a = books.insert(makeBook(QStringLiteral("A"), QStringLiteral("/a"), QStringLiteral("a"))).value();
+        const qint64 b = books.insert(makeBook(QStringLiteral("B"), QStringLiteral("/b"), QStringLiteral("b"))).value();
+
+        const qint64 fiction = categories.ensure(QStringLiteral("Fiction")).value();
+        const qint64 novels = categories.ensure(QStringLiteral("Novels")).value();
+        categories.assign(a, fiction);
+        categories.assign(b, novels);
+        QVERIFY(categories.rename(novels, QStringLiteral("fiction")).isOk());
+        QCOMPARE(categories.listWithCounts().value().size(), 1);
+        QCOMPARE(categories.listWithCounts().value().first().bookCount, qint64(2));
+
+        // Book a carries both tags, so the merge meets a row it cannot move.
+        const qint64 sea = tags.ensure(QStringLiteral("Sea")).value();
+        const qint64 ocean = tags.ensure(QStringLiteral("Ocean")).value();
+        tags.attach(a, sea, QStringLiteral("manual"));
+        tags.attach(a, ocean, QStringLiteral("manual"));
+        tags.attach(b, ocean, QStringLiteral("manual"));
+        QVERIFY(tags.rename(ocean, QStringLiteral("Sea")).isOk());
+        QCOMPARE(tags.listWithCounts().value().size(), 1);
+        QCOMPARE(tags.listWithCounts().value().first().bookCount, qint64(2));
+
+        QVERIFY(tags.rename(sea, QStringLiteral("Seas")).isOk());
+        QCOMPARE(tags.forBook(a).value().first().name, QStringLiteral("Seas"));
+        QVERIFY(tags.rename(sea, QStringLiteral("...")).isErr());
+        QVERIFY(tags.detach(a, sea).isOk());
+        QCOMPARE(tags.forBook(a).value().size(), 0);
+
+        QVERIFY(categories.remove(fiction).isOk());
+        QCOMPARE(books.count().value(), qint64(2));
+        QCOMPARE(books.find(a).value()->categoryId, qint64(0));
+    }
+
     // --- ReaderAppearance ------------------------------------------------
 
     void readerAppearanceSurvivesTheRoundTrip() {
