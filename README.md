@@ -212,12 +212,17 @@ model hosts may keep it is a setting in your OpenRouter account.
 - **Ask your library**, in the sidebar. "What do I have on the history of science?"
   comes back as a short list with a reason for each, which you can keep as a shelf.
 - **Suggest category and tags** for a book. You pick which to take.
+- **Read aloud**, a page or on to the end of the book, turning the pages. The voice comes
+  from OpenRouter, from a [Kokoro](https://github.com/remsky/Kokoro-FastAPI) server on your
+  own computer, or from the desktop. The last two need no key, and nothing leaves the
+  machine. Needs `qt6-multimedia` and `qt6-multimedia-ffmpeg`, or `qt6-speech` for the
+  desktop voice.
 
 ## Requirements
 
 Qt 6 (`qt6-base`, `qt6-declarative`, `qt6-webengine`, `qt6-webchannel`,
 `qt6-imageformats`, `qt6-svg`), `poppler` for PDF covers and text, and
-`xdg-desktop-portal` with a backend. There is nothing optional to install.
+`xdg-desktop-portal` with a backend. Reading aloud has optional ones, named above.
 
 ## Building
 

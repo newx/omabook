@@ -23,6 +23,8 @@
 #include "core/db/database.h"
 #include "core/repo/bookrepository.h"
 #include "core/repo/taxonomy.h"
+#include "core/tts/chunker.h"
+#include "core/tts/speechcache.h"
 
 class AiTest : public QObject {
     Q_OBJECT
@@ -376,6 +378,51 @@ private slots:
         QVERIFY(store.forget(book).isOk());
         QVERIFY(store.partsRead(book).value().isEmpty());
         QVERIFY(store.forBook(book).value().isEmpty());
+    }
+
+    void speechStartsWithASmallPiece() {
+        QVERIFY(Tts::chunk(QStringLiteral("  \n ")).isEmpty());
+        QCOMPARE(Tts::chunk(QStringLiteral("Line one\n\n  goes on.")), QStringList { QStringLiteral("Line one goes on.") });
+        for (const QString &unit : { QStringLiteral("A short sentence here. "), QStringLiteral("word "),
+                                     QStringLiteral("\u092e\u0939\u093e "), QStringLiteral("x") }) {
+            const QString page = unit.repeated(3000 / unit.size());
+            const QStringList pieces = Tts::chunk(page);
+            QVERIFY(pieces.size() > 2);
+            QVERIFY(pieces.first().size() <= Tts::FIRST_CHUNK_CHARS);
+            for (const QString &piece : pieces)
+                QVERIFY(piece.size() <= Tts::CHUNK_CHARS);
+            QCOMPARE(pieces.join(QString()).remove(QLatin1Char(' ')), QString(page).remove(QLatin1Char(' ')));
+        }
+    }
+
+    void speechIsKeptByVoiceAndTextAndNotForEver() {
+        QTemporaryDir dir;
+        SpeechCache cache(dir.filePath(QStringLiteral("tts")));
+        const QString a = cache.pathFor(QStringLiteral("m"), QStringLiteral("v"), QStringLiteral("one"));
+        QVERIFY(a != cache.pathFor(QStringLiteral("m"), QStringLiteral("w"), QStringLiteral("one")));
+        QVERIFY(a != cache.pathFor(QStringLiteral("mv"), QString(), QStringLiteral("one")));
+        QVERIFY(!cache.has(a));
+        QVERIFY(cache.put(a, QByteArray(100, 'x')).isOk());
+        QVERIFY(cache.has(a));
+        cache.trim(100);
+        QVERIFY(cache.has(a));
+        cache.trim(99);
+        QVERIFY(!cache.has(a));
+    }
+
+    void soundIsToldFromAnError() {
+        const QString us = QStringLiteral("Us");
+        QCOMPARE(AiWire::readSpeech(200, "ID3\x04", us).value(), QByteArray("ID3\x04"));
+        QVERIFY(AiWire::readSpeech(200, "", us).isErr());
+        QVERIFY(AiWire::readSpeech(200, "{\"error\":{\"message\":\"no\"}}", us).isErr());
+        QVERIFY(AiWire::readSpeech(401, "{}", us).isErr());
+        const QStringList two { QStringLiteral("a"), QStringLiteral("b") };
+        QCOMPARE(AiWire::readVoices(200, "{\"voices\":[\"a\",\"b\"]}", us).value(), two);
+        QCOMPARE(AiWire::readVoices(200, "{\"voices\":[{\"id\":\"a\"},{\"id\":\"b\"}]}", us).value(), two);
+        QVERIFY(AiWire::readVoices(200, "{}", us).isErr());
+        // It can stay on this machine, and then there is no key to have.
+        QVERIFY(!AiFeatures::needsKey(QStringLiteral("read_aloud")));
+        QVERIFY(AiFeatures::needsKey(QStringLiteral("explain")));
     }
 
     // Against a server of our own: the key travels, a busy provider is asked

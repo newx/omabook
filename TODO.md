@@ -225,6 +225,7 @@ and it is the cheapest place to be wrong.
 - [x] One switch and one per feature, OpenRouter client, key and models in Settings (§5.5)
 - [x] Explain, context and define for a selection; page and chapter summaries (§5.6)
 - [x] Questions about the open book, free of spoilers by default (§5.7)
+- [x] Reading aloud, by the provider, a server at home or the desktop (§5.4)
 - [x] Highlights by AI, ahead of the reader or for a whole book (§5.8a)
 - [x] Similar books, questions to the library, suggested category and tags (§5.8)
 

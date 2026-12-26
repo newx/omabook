@@ -71,7 +71,7 @@ QVariantMap AiSettings::can() const {
 QString AiSettings::refusal(const QString &feature) const {
     if (!m_features.allows(feature))
         return QStringLiteral("This is switched off in Settings.");
-    return m_hasKey ? QString() : QStringLiteral("Add a %1 key in Settings first.").arg(m_provider.name);
+    return m_hasKey || !AiFeatures::needsKey(feature) ? QString() : QStringLiteral("Add your %1 key in Settings first.").arg(m_provider.name);
 }
 
 QVariantList AiSettings::providers() const {
@@ -144,7 +144,7 @@ void AiSettings::loadModels() {
         return;
     m_askedForModels = true;
     for (const bool forEmbedding : { false, true }) {
-        m_client.models(forEmbedding, this,
+        m_client.models(forEmbedding ? AiClient::Models::Embedding : AiClient::Models::Chat, this,
                         [this, forEmbedding, provider = m_provider.id](const Result<QList<AiModel>> &answer) {
             if (provider != m_provider.id)
                 return;

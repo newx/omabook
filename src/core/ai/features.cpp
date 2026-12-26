@@ -43,12 +43,24 @@ const QList<AiFeature> &AiFeatures::all() {
           QStringLiteral("Answers a question with books you have, and says why. Sends the question, and the details "
                          "of the books that might answer it. The first question also compares the books."),
           true },
-        { QStringLiteral("filing"), QStringLiteral("Suggest category and tags"),
-          QStringLiteral("On a book's page, when asked. Sends the book's details, or its opening when it has no "
+        { QStringLiteral("filing"), QStringLiteral("Category and tags"),
+          QStringLiteral("Suggests them on a book's page, when asked. Sends the book's details, or its opening when it has no "
                          "description, and the names of your categories and tags. You choose what to take."),
           true },
+        { QStringLiteral("read_aloud"), QStringLiteral("Read aloud"),
+          QStringLiteral("Reads the page, or on to the end of the book, turning the pages. Sends the text it reads "
+                         "to the voice you choose, which can be one on this computer."),
+          true, false },
     };
     return features;
+}
+
+bool AiFeatures::needsKey(const QString &id) {
+    for (const AiFeature &feature : all()) {
+        if (feature.id == id)
+            return feature.needsKey;
+    }
+    return true;
 }
 
 AiFeatures AiFeatures::load(const SettingsRepository &settings) {

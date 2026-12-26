@@ -61,8 +61,15 @@ public:
     QPointer<AiCall> embed(const QStringList &texts, QObject *asker,
                            std::function<void(const Result<QList<QVector<float>>> &)> done);
 
+    // An MP3 of `text` being read.
+    QPointer<AiCall> speech(const QString &model, const QString &voice, const QString &text, QObject *asker,
+                            std::function<void(const Result<QByteArray> &)> done);
+    // What a speech server at home offers. A provider lists them by model.
+    void voices(QObject *asker, std::function<void(const Result<QStringList> &)> done);
+
+    enum class Models { Chat, Embedding, Speech };
     // Needs no key.
-    void models(bool forEmbedding, QObject *asker, std::function<void(const Result<QList<AiModel>> &)> done);
+    void models(Models kind, QObject *asker, std::function<void(const Result<QList<AiModel>> &)> done);
     // Whether the key is good, which costs nothing to ask.
     void checkKey(QObject *asker, std::function<void(const Result<void> &)> done);
 

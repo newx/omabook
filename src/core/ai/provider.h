@@ -1,8 +1,8 @@
 // Who answers. The reader brings their own key.
 //
 // OpenRouter is the only one so far, and carries most of the others' models.
-// The list is the seam for more: anything that speaks the same two endpoints,
-// /chat/completions and /embeddings, is one more entry here and nothing else.
+// The list is the seam for more: anything that speaks the same endpoints,
+// /chat/completions, /embeddings and /audio/speech, is one more entry here and nothing else.
 #pragma once
 
 #include <QList>
@@ -15,6 +15,7 @@ struct AiProvider {
     QString keysPage;  // where a key is made, for the hint in Settings
     QString chatModel; // until another is chosen
     QString embeddingModel;
+    QString speechModel;
 };
 
 namespace AiProviders {

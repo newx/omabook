@@ -105,9 +105,27 @@ QPointer<AiCall> AiClient::embed(const QStringList &texts, QObject *asker,
                       }, asker);
 }
 
-void AiClient::models(bool forEmbedding, QObject *asker, std::function<void(const Result<QList<AiModel>> &)> done) {
-    new AiCall(&m_network, request(forEmbedding ? QStringLiteral("/embeddings/models") : QStringLiteral("/models")),
-               QByteArray(),
+QPointer<AiCall> AiClient::speech(const QString &model, const QString &voice, const QString &text, QObject *asker,
+                                  std::function<void(const Result<QByteArray> &)> done) {
+    return new AiCall(&m_network, request(QStringLiteral("/audio/speech")), AiWire::speechBody(model, voice, text),
+                      [done, name = m_provider.name](const Result<QByteArray> &body, int status) {
+                          done(body.isErr() ? body : AiWire::readSpeech(status, body.value(), name));
+                      }, asker);
+}
+
+void AiClient::voices(QObject *asker, std::function<void(const Result<QStringList> &)> done) {
+    new AiCall(&m_network, request(QStringLiteral("/audio/voices")), QByteArray(),
+               [done, name = m_provider.name](const Result<QByteArray> &body, int status) {
+                   done(body.isErr() ? Result<QStringList>(body.error())
+                                     : AiWire::readVoices(status, body.value(), name));
+               }, asker);
+}
+
+void AiClient::models(Models kind, QObject *asker, std::function<void(const Result<QList<AiModel>> &)> done) {
+    const QString path = kind == Models::Embedding ? QStringLiteral("/embeddings/models")
+        : kind == Models::Speech                   ? QStringLiteral("/models?output_modalities=speech")
+                                                   : QStringLiteral("/models");
+    new AiCall(&m_network, request(path), QByteArray(),
                [done, name = m_provider.name](const Result<QByteArray> &body, int status) {
                    done(body.isErr() ? Result<QList<AiModel>>(body.error())
                                      : AiWire::readModels(status, body.value(), name));

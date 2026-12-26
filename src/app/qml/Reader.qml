@@ -133,6 +133,49 @@ Item {
         onMarksChanged: reader.paintMarks()
     }
 
+    ReadAloud {
+        id: aloud
+        ai: reader.ai
+        book_id: reader.bookId
+        onPlayFile: (path) => { if (reader.voiceReady()) voiceLoader.item.play(path) }
+        onSayText: (text) => { if (reader.voiceReady()) voiceLoader.item.say(text) }
+        onPauseWanted: (paused) => { if (voiceLoader.item) voiceLoader.item.pause(paused) }
+        onSilenceWanted: { pageTurn.stop(); if (voiceLoader.item) voiceLoader.item.silence() }
+        onPageWanted: {
+            pageTurn.from = bridgeObject.last_cfi
+            pageTurn.restart()
+            view.runJavaScript("window.omabookNext()")
+        }
+    }
+
+    // Loaded for reading aloud and not before: each of the two needs a package
+    // that a reader otherwise does without.
+    Loader {
+        id: voiceLoader
+        active: reader.can.read_aloud === true
+        source: aloud.source === "system" ? "SystemVoice.qml" : "VoicePlayer.qml"
+        onLoaded: item.speed = Qt.binding(() => aloud.speed)
+        Connections {
+            target: voiceLoader.item
+            function onFinished() { aloud.pieceFinished() }
+            function onFailed(message) { aloud.playerFailed(message) }
+        }
+    }
+
+    function voiceReady() {
+        if (voiceLoader.status === Loader.Ready) return true
+        aloud.playerFailed("Install " + (aloud.source === "system" ? "qt6-speech" : "qt6-multimedia") + " to read aloud.")
+        return false
+    }
+
+    // The page turns in its own time, and at the end of the book not at all.
+    Timer {
+        id: pageTurn
+        property string from: ""
+        interval: 4000
+        onTriggered: aloud.endOfBook()
+    }
+
     // The model says the marks changed at every page turn, because the list
     // beside the page did; the page only needs to hear of new ones.
     property string paintedMarks: "[]"
@@ -270,6 +313,11 @@ Item {
             // flick does not mean a write per frame.
             saveTimer.restart()
             readingClock.touch()
+            // A resize says where the page is too, without having turned it.
+            if (pageTurn.running && bridgeObject.last_cfi !== pageTurn.from) {
+                pageTurn.stop()
+                aloud.nextPage(bridgeObject.pageText(), bridgeObject.pdf_page)
+            }
         }
 
         onConnectedChanged: {
@@ -558,8 +606,36 @@ Item {
                     onClicked: view.runJavaScript("window.omabookNext()")
                 }
 
+                FlatButton {
+                    visible: reader.can.read_aloud === true && !aloud.speaking
+                    text: "Read page"
+                    tooltip: "Read this page aloud"
+                    onClicked: aloud.start(bridgeObject.pageText(), bridgeObject.pdf_page, false)
+                }
+                FlatButton {
+                    visible: reader.can.read_aloud === true && !aloud.speaking
+                    text: "Read on"
+                    tooltip: "Read aloud from this page, turning the pages"
+                    onClicked: aloud.start(bridgeObject.pageText(), bridgeObject.pdf_page, true)
+                }
+                FlatButton { visible: aloud.speaking; text: "Stop"; onClicked: aloud.stop() }
+                FlatButton {
+                    visible: aloud.speaking
+                    text: aloud.paused ? "Resume" : "Pause"
+                    onClicked: aloud.togglePause()
+                }
+                FlatButton {
+                    visible: aloud.speaking
+                    text: aloud.speed + "×"
+                    tooltip: "Reading speed"
+                    onClicked: {
+                        var steps = [0.75, 1, 1.25, 1.5, 1.75, 2]
+                        aloud.speed = steps[(steps.indexOf(aloud.speed) + 1) % steps.length]
+                    }
+                }
+
                 Label {
-                    text: bridgeObject.chapter
+                    text: aloud.status !== "" ? aloud.status : bridgeObject.chapter
                     color: Theme.muted
                     elide: Text.ElideRight
                     Layout.fillWidth: true

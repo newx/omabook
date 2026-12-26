@@ -72,7 +72,9 @@ public:
     Q_INVOKABLE QString modelNote(const QString &model, bool forEmbedding) const;
 
     // For the features, in C++.
-    bool allows(const QString &feature) const { return hasKey() && m_features.allows(feature); }
+    bool allows(const QString &feature) const {
+        return (hasKey() || !AiFeatures::needsKey(feature)) && m_features.allows(feature);
+    }
     // Why not, as a sentence.
     QString refusal(const QString &feature) const;
     AiClient &client() { return m_client; }

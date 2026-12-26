@@ -417,17 +417,26 @@ which inherits nothing from the page, before importing the real worker. Both
 live outside the vendored tree so a `git pull` of foliate-js cannot undo them.
 Delete both once the engine ships the methods.
 
-### 5.4 TTS with autoplay
+### 5.4 Reading aloud
 
-**Removed on this branch.** It lives on `main-with-ai-features`, unchanged and
-working; the section number is kept so that the `SPEC §x` references in code
-and in the other branch's history still resolve.
+`ReadAloud` runs the loop: the page is cut into pieces, one is played while the next is
+made, and at the end the page is turned, until the book ends. *Read page* stops after one.
 
-For the record, what went: the page-by-page read-aloud loop with automatic page
-turns, its measured chunk sizes, the generation counter that stopped an
-abandoned session's audio resurfacing, and the Kokoro and `qt6-speech` backends
-behind them. `qt6-multimedia`, `qt6-multimedia-ffmpeg` and `qt6-speech` left the
-dependency list with it.
+**Three voices.** A model at the provider, a Kokoro server on this machine
+(`KOKORO_URL`, port 8880 unless set), and the desktop's own. The first two speak the same
+`/audio/speech` and differ only in address, so they share all of the code; the usual
+model at the provider is that same Kokoro. The last two need no key and send nothing out,
+which makes this the one AI feature that works without a key.
+
+- **The first piece is short** (220 characters, then 600), because nothing is heard until
+  it is made. These were measured; see `chunker.h`.
+- Speech is kept in the cache by model, voice and text, up to 200 MB, so a page read
+  twice is paid for once. Speed is applied by the player and does not change the file.
+- The end of the book is a page that does not turn within four seconds. Up to eight
+  blank pages in a row are turned past; more than that is a scan.
+- The page of a PDF has no text to give, so `pdftotext` reads it (§7.2).
+- `VoicePlayer.qml` and `SystemVoice.qml` are loaded only when used. `qt6-multimedia`
+  and `qt6-speech` are optional packages, and the reader names the one that is missing.
 
 ### 5.5 The AI switches, and whose key it is
 
