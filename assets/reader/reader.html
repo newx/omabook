@@ -33,6 +33,8 @@
     background: transparent; color: inherit; border: 0; cursor: pointer;
     padding: 6px 10px; border-radius: 4px; font: inherit;
   }
+  #sel-toolbar .assist { display: none; }
+  #sel-toolbar.assisting .assist { display: block; }
   #sel-toolbar button:hover {
     background: color-mix(in srgb, CanvasText 12%, transparent);
   }
@@ -46,6 +48,9 @@
   <div id="sel-toolbar">
     <button id="btn-highlight">Highlight</button>
     <button id="btn-note">Note</button>
+    <button class="assist" data-mode="explain">Explain</button>
+    <button class="assist" data-mode="context">Context</button>
+    <button class="assist" data-mode="define">Define</button>
   </div>
 
 <!-- Must run before any module that touches pdf.js. -->
@@ -127,7 +132,7 @@ const showToolbarFor = (doc, range) => {
   catch (e) { console.warn('omabook: getCFI failed', e) }
   if (!cfi) { hideToolbar(); return }
 
-  pendingSelection = { cfi, text }
+  pendingSelection = { cfi, text, range: range.cloneRange(), doc }
 
   // Map the iframe rect into this document.
   const rect = range.getBoundingClientRect()
@@ -205,6 +210,28 @@ document.getElementById('btn-note').addEventListener('click', () => {
                      view.lastLocation?.fraction ?? 0)
   hideToolbar()
 })
+
+// The text on both sides of a selection, so that whoever explains it can tell
+// who "he" is.
+const textAround = ({ doc, range }) => {
+  const before = doc.createRange()
+  before.setStart(doc.body, 0)
+  before.setEnd(range.startContainer, range.startOffset)
+  const after = doc.createRange()
+  after.setStart(range.endContainer, range.endOffset)
+  after.setEnd(doc.body, doc.body.childNodes.length)
+  return before.toString().slice(-1300) + range.toString() + after.toString().slice(0, 1300)
+}
+
+for (const button of toolbar.querySelectorAll('.assist'))
+  button.addEventListener('click', () => {
+    if (!pendingSelection || !bridge) return
+    let around = ''
+    try { around = textAround(pendingSelection) }
+    catch (e) { console.warn('omabook: no text around the selection', e) }
+    bridge.requestAssist(button.dataset.mode, pendingSelection.text, around)
+    hideToolbar()
+  })
 
 // Paint saved annotations. foliate resolves the CFI and hands back a draw
 // callback; this is the only place a highlight is actually painted.
@@ -460,6 +487,61 @@ const flattenToc = (items, depth = 0) => (items || []).flatMap(item => [
   { label: (item.label || '').trim() || 'Untitled', href: item.href || '', depth },
   ...flattenToc(item.subitems, depth + 1),
 ])
+
+// Whether the toolbar offers to explain. Off unless the app says otherwise.
+window.omabookSetAssist = (on) => { toolbar.classList.toggle('assisting', Boolean(on)); return true }
+
+const BLOCKS = 'p, div, li, h1, h2, h3, h4, h5, h6, br, blockquote, tr, dt, dd, pre, section'
+const sectionText = async (index) => {
+  const doc = await view.book.sections[index]?.createDocument?.()
+  const body = doc?.body ?? doc?.documentElement
+  if (!body) return ''
+  body.querySelectorAll('script, style').forEach(el => el.remove())
+  // textContent runs one paragraph into the next.
+  body.querySelectorAll(BLOCKS).forEach(el => el.after('\n'))
+  return body.textContent.replace(/[ \t\r]+/g, ' ').replace(/\s*\n\s*/g, '\n').trim()
+}
+
+// The chapter on screen: from the contents entry it falls under to the next
+// one that starts in a later section. A chapter can be split over several
+// files, and several entries can point into one.
+const currentChapter = async () => {
+  const at = view.lastLocation?.section?.current ?? currentIndex
+  const starts = []
+  for (const { label, href } of flattenToc(view.book.toc)) {
+    if (!href) continue
+    const index = (await view.book.resolveHref(href))?.index
+    if (Number.isInteger(index) && index >= 0) starts.push({ label, index })
+  }
+  let first = null
+  for (const start of starts)
+    // Of several entries in one file, the first is the chapter and the rest
+    // are its parts.
+    if (start.index <= at && (!first || start.index > first.index)) first = start
+  if (!first) return null
+  const count = view.book.sections.length
+  const next = Math.min(count, ...starts.filter(s => s.index > first.index).map(s => s.index))
+  return { ...first, next }
+}
+
+// Asynchronous, so the answer goes back over the bridge rather than out of
+// runJavaScript, which cannot wait for one.
+window.omabookSendChapter = () => {
+  (async () => {
+    const chapter = await currentChapter()
+    if (!chapter) { bridge.sendChapter('', '', '', 0, 0); return }
+    const key = `${chapter.index}-${chapter.next}`
+    // A PDF has one section to a page, and no text to give (see visibleText).
+    if (isPdf) { bridge.sendChapter(key, chapter.label, '', chapter.index + 1, chapter.next); return }
+    const parts = []
+    for (let i = chapter.index; i < chapter.next; i++) parts.push(await sectionText(i))
+    bridge.sendChapter(key, chapter.label, parts.join('\n\n').trim(), 0, 0)
+  })().catch(e => {
+    console.error('omabook: could not read the chapter', e)
+    bridge?.sendChapter('', '', '', 0, 0)
+  })
+  return true
+}
 
 const PAGE_COLORS = {
   light: { scheme: 'light', background: '#ffffff', text: '#1a1a1a' },

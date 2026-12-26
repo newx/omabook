@@ -16,6 +16,19 @@ QString word(bool on) {
 
 const QList<AiFeature> &AiFeatures::all() {
     static const QList<AiFeature> features {
+        { QStringLiteral("explain"), QStringLiteral("Explain a selection"),
+          QStringLiteral("Select a word or a passage while reading to have it explained, put in context or "
+                         "defined. Sends the selection and the text around it."),
+          true },
+        { QStringLiteral("summaries"), QStringLiteral("Summaries"),
+          QStringLiteral("Sums up the page or the chapter you are on, when asked. Sends that text. A chapter's "
+                         "summary is kept, so it is paid for once."),
+          true },
+        { QStringLiteral("ask_book"), QStringLiteral("Ask about a book"),
+          QStringLiteral("Answers questions about the open book, and can keep to what you have read. The first "
+                         "question sends the whole text to the similarity model, once; after that, only the "
+                         "question and the passages that fit it."),
+          true },
     };
     return features;
 }

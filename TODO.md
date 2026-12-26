@@ -223,6 +223,8 @@ and it is the cheapest place to be wrong.
 ## Phase P3 — AI, on the reader's own key
 
 - [x] One switch and one per feature, OpenRouter client, key and models in Settings (§5.5)
+- [x] Explain, context and define for a selection; page and chapter summaries (§5.6)
+- [x] Questions about the open book, free of spoilers by default (§5.7)
 
 ## Phase P4 — Application shell
 

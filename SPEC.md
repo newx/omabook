@@ -217,10 +217,12 @@ must keep opening as the schema moves, and that is a test.
 004_embeddings.sql       chunk_embeddings, book_embeddings (BLOB vectors),
                          books.chunked_at
 005_chunk_search.sql     chunks_fts FTS5 over book_chunks + sync triggers
-006_drop_ai.sql          THIS BRANCH. Drops chunks_fts and its triggers,
+006_drop_ai.sql          Drops chunks_fts and its triggers,
                          chunk_embeddings, book_embeddings, book_chunks,
                          summaries, and books.chunked_at / embedded_at /
                          auto_tagged_at
+...
+011_ai.sql               THIS BRANCH. The tables of §5.6 to §5.8, anew
 ```
 
 **006 is one-way, and that is the point.** A library opened here loses its
@@ -251,10 +253,9 @@ Points that are easy to lose and must not be:
 
 ### 4.1 On vector-search scale
 
-**Removed with §5.7 and §5.8.** For the record, the design was brute-force
-cosine over `f32` blobs rather than an ANN index, on the grounds that a personal
-library is a few hundred thousand chunks at most and an index would be
-optimising a millisecond. It stands on `main-with-ai-features`.
+Brute force over `f32` blobs scaled to length one, rather than an ANN index: a
+question looks at one book's passages, or one vector per book, and an index would be
+optimising a millisecond.
 
 ---
 
@@ -453,20 +454,29 @@ sent to a model is private reading: who may keep it is settled in the OpenRouter
 account, and Settings says that too. Answers are shown as plain text, never as
 Markdown, because an image in Markdown is a request to somebody's server.
 
-### 5.6 Page summarization
+### 5.6 Summaries and explanations
 
-**Removed on this branch.** It lives on `main-with-ai-features`, unchanged and
-working; the section number is kept so that the `SPEC §x` references in code
-and in the other branch's history still resolve.
+In the assistant panel beside the page (`a`), through `AiReader`:
+
+- **The page**, from the text on screen, or `pdftotext` for a PDF page.
+- **The chapter**: from the contents entry the page falls under to the next one that
+  starts in a later section. The page script works that out and hands over the text,
+  or for a PDF the range of pages. Kept in `chapter_summaries`, because it is the dear
+  one, with a button to do it again.
+- **A selection**: explained, put in context, or defined, from the toolbar that also
+  highlights. Sends up to 2,000 characters of selection and 3,000 around it.
 
 ### 5.7 Q&A about the book
 
-**Removed on this branch.** It lives on `main-with-ai-features`, unchanged and
-working; the section number is kept so that the `SPEC §x` references in code
-and in the other branch's history still resolve.
+The first question cuts the book into passages (`book_chunks`, about 1,200 characters,
+at paragraphs) and embeds them, once, in batches; a stopped run carries on where it
+was. Each question is embedded and matched by likeness and by words (`chunks_fts`),
+and the best eight passages go to the model in reading order. If embedding fails, words
+alone still find passages.
 
-The `book_chunks` table and its `ordinal` column existed to make the `so_far`
-scope spoiler-free. Migration 006 drops them (§4).
+**"What I've read" is the default scope and has to stay free of spoilers.** It is a
+bound on `ordinal`, worked out from the reading position and erring early, and the
+prompt repeats it. Vectors belong to a model; choosing another embeds again.
 
 ### 5.8 Q&A about the library
 

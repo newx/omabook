@@ -83,6 +83,19 @@ public:
     // until it is accepted.
     Q_INVOKABLE void requestNote(const QString &cfi, const QString &text, double fraction);
 
+    // The reader asked about a selection. `mode` is "explain", "context" or
+    // "define". Re-emits assistRequested().
+    Q_INVOKABLE void requestAssist(const QString &mode, const QString &text, const QString &surrounding) {
+        emit assistRequested(mode, text, surrounding);
+    }
+
+    // The answer to omabookSendChapter(). A PDF gives pages instead of text;
+    // an empty key says the book does not mark its chapters.
+    Q_INVOKABLE void sendChapter(const QString &key, const QString &title, const QString &text, int firstPage,
+                                 int lastPage) {
+        emit chapterSent(key, title, text, firstPage, lastPage);
+    }
+
 signals:
     // Emitted whenever the page moves, so QML can debounce a progress save.
     // Deliberately not named pageChanged: that would collide with the
@@ -92,6 +105,8 @@ signals:
 
     void highlightRequested(const QString &cfi, const QString &quote, double fraction);
     void noteRequested(const QString &cfi, const QString &quote, double fraction);
+    void assistRequested(const QString &mode, const QString &text, const QString &surrounding);
+    void chapterSent(const QString &key, const QString &title, const QString &text, int firstPage, int lastPage);
 
     void lastCfiChanged();
     void lastFractionChanged();

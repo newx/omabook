@@ -1076,6 +1076,7 @@ ApplicationWindow {
         onLoaded: {
             item.library = library
             item.notes = notesModel
+            item.ai = aiSettings
             item.bookId = readerLoader.bookId
             item.startCfi = readerLoader.startCfi
             item.closeRequested.connect(readerLoader.close)

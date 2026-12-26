@@ -13,6 +13,7 @@ Item {
 
     property var library: null
     property var notes: null
+    property AiSettings ai
     property int bookId: -1
     property string filePath: ""
     /// Where to open. Empty means "wherever I left off"; set when a highlight
@@ -111,6 +112,26 @@ Item {
 
     property bool showingContents: false
 
+    // Anything the assistant could do here, given what is switched on.
+    readonly property var can: reader.ai ? reader.ai.can : ({})
+    readonly property bool canAssist: can.explain === true || can.summaries === true || can.ask_book === true
+    property bool showingAssistant: false
+    onCanChanged: if (bridgeObject.connected) reader.applyAssist()
+
+    function applyAssist() {
+        view.runJavaScript("window.omabookSetAssist(" + (reader.can.explain === true) + ")")
+    }
+
+    AiReader { id: assistant; ai: reader.ai; book_id: reader.bookId }
+
+    // "a" for the assistant.
+    Shortcut {
+        sequence: "A"
+        context: Qt.WindowShortcut
+        enabled: reader.keysFree && reader.canAssist
+        onActivated: reader.showingAssistant = !reader.showingAssistant
+    }
+
     function goTo(target) {
         view.runJavaScript("window.omabookGoTo(" + JSON.stringify(target) + ")")
     }
@@ -126,6 +147,7 @@ Item {
 
     /// No dialog or popup is up to claim the keyboard.
     readonly property bool keysFree: !noteDialog.opened && !appearancePopup.opened
+                                     && !assistPanel.typing
 
     Connections {
         target: Theme
@@ -147,10 +169,14 @@ Item {
     Shortcut {
         sequence: "Escape"
         context: Qt.WindowShortcut
-        enabled: reader.keysFree
-        // One step back at a time: the panel first, then the book.
+        enabled: reader.keysFree || assistPanel.typing
+        // One step back at a time: the panels first, then the book.
         onActivated: {
-            if (reader.showingContents) reader.showingContents = false
+            if (reader.showingAssistant) {
+                reader.showingAssistant = false
+                view.forceActiveFocus()
+            }
+            else if (reader.showingContents) reader.showingContents = false
             else reader.closeRequested()
         }
     }
@@ -195,6 +221,13 @@ Item {
 
         onNoteRequested: (cfi, quote, fraction) => noteDialog.show(cfi, quote, fraction)
 
+        onAssistRequested: (mode, text, surrounding) => {
+            reader.showingAssistant = true
+            assistant.explain(mode, text, surrounding, bridgeObject.chapter)
+        }
+        onChapterSent: (key, title, text, firstPage, lastPage) =>
+            assistant.summarizeChapter(key, title, text, firstPage, lastPage)
+
         onRelocated: {
             // Persist position as the reader moves. Debounced so a fast page
             // flick does not mean a write per frame.
@@ -206,6 +239,7 @@ Item {
             if (connected) reader.paintAnnotations()
             if (connected) readingClock.start(reader.bookId)
             if (connected) reader.applyAppearance()
+            if (connected) reader.applyAssist()
             if (reader.probingHighlight && connected) highlightProbe.start()
             if (!reader.verifying || !connected) return
             verifyTimeout.stop()
@@ -431,6 +465,24 @@ Item {
                                                      : "an unnamed URL"))
             }
         }
+
+        AssistPanel {
+            id: assistPanel
+            Layout.preferredWidth: 340
+            Layout.fillHeight: true
+            visible: reader.showingAssistant && reader.canAssist
+            assistant: assistant
+            can: reader.can
+            onCloseRequested: {
+                reader.showingAssistant = false
+                view.forceActiveFocus()
+            }
+            onPageRequested: assistant.summarizePage(bridgeObject.pageText(), bridgeObject.pdf_page,
+                                                     bridgeObject.chapter)
+            onChapterRequested: if (assistant.awaitChapter()) view.runJavaScript("window.omabookSendChapter()")
+            onAsked: (question, scope) => assistant.ask(question, scope, bridgeObject.pageText(),
+                                                        bridgeObject.pdf_page, bridgeObject.last_fraction)
+        }
         }
 
         // Progress bar and position, driven by the bridge.
@@ -512,6 +564,13 @@ Item {
                     font.pixelSize: 12
                     Layout.preferredWidth: 38
                     horizontalAlignment: Text.AlignRight
+                }
+
+                FlatButton {
+                    visible: reader.canAssist
+                    text: "Assistant"
+                    tooltip: "Summaries and questions (a)"
+                    onClicked: reader.showingAssistant = !reader.showingAssistant
                 }
 
                 FlatButton {

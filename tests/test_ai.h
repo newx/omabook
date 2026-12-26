@@ -13,12 +13,26 @@
 #include "core/ai/aiclient.h"
 #include "core/ai/aiwire.h"
 #include "core/ai/features.h"
+#include "core/ai/passages.h"
+#include "core/ai/prompts.h"
+#include "core/ai/summarystore.h"
+#include "core/ai/vectors.h"
 #include "core/db/database.h"
+#include "core/repo/bookrepository.h"
 
 class AiTest : public QObject {
     Q_OBJECT
 
     static inline const QString kName = QStringLiteral("OpenRouter");
+
+    static qint64 addBook(Database &db, const QString &title) {
+        NewBook book;
+        book.title = title;
+        book.sourcePath = QStringLiteral("/b/") + title;
+        book.fileHash = title;
+        book.format = BookFormat::Epub;
+        return BookRepository(db.connection()).insert(book).value();
+    }
 
 private slots:
     void everythingStartsOff() {
@@ -114,6 +128,107 @@ private slots:
         QFETCH(QString, answer);
         QFETCH(QByteArray, expected);
         QCOMPARE(AiWire::jsonIn(answer, QLatin1Char('[')), expected);
+    }
+
+    void vectorsKeepTheirDirection() {
+        const auto unpacked = Vectors::unpack(Vectors::pack({ 3, 4 }));
+        QCOMPARE(unpacked.value(), (QVector<float> { 0.6f, 0.8f }));
+        QCOMPARE(Vectors::likeness(unpacked.value(), unpacked.value()), 1.0f);
+        QCOMPARE(Vectors::likeness({ 1, 0 }, { 0, 1 }), 0.0f);
+        QCOMPARE(Vectors::likeness({ 1, 0 }, { 1, 0, 0 }), 0.0f);
+        QCOMPARE(Vectors::unpack(Vectors::pack({ 0, 0 })).value(), (QVector<float> { 0, 0 }));
+        QVERIFY(Vectors::unpack(QByteArray("abc")).isErr());
+    }
+
+    void textIsCutAtParagraphsAndNoneIsLost() {
+        QCOMPARE(PassageStore::split(QString()), QStringList());
+        QCOMPARE(PassageStore::split(QStringLiteral(" One\nline. \n\n Two. ")), QStringList { QStringLiteral("One line. Two.") });
+
+        QStringList paragraphs;
+        for (int i = 0; i < 40; ++i)
+            paragraphs.append(QStringLiteral("Paragraph %1 ").arg(i) + QStringLiteral("word ").repeated(60).trimmed());
+        const QStringList passages = PassageStore::split(paragraphs.join(QStringLiteral("\n \n")));
+        QCOMPARE(passages.join(QLatin1Char(' ')), paragraphs.join(QLatin1Char(' ')));
+        for (const QString &passage : passages)
+            QVERIFY(passage.size() >= 120 && passage.size() <= 2400);
+
+        // One endless paragraph, with and without anywhere to cut it.
+        const QString endless = QStringLiteral("word ").repeated(3000).trimmed();
+        QCOMPARE(PassageStore::split(endless).join(QLatin1Char(' ')), endless);
+        QCOMPARE(PassageStore::split(QString(9000, QLatin1Char('x'))).join(QString()).size(), 9000);
+    }
+
+    void questionsBecomeSafeSearches() {
+        QCOMPARE(PassageStore::ftsTerms(QStringLiteral("What is \"NEAR\" the Pequod?")),
+                 QStringLiteral("\"What\" OR \"NEAR\" OR \"the\" OR \"Pequod\""));
+        QCOMPARE(PassageStore::ftsTerms(QStringLiteral("don't")), QStringLiteral("\"don t\""));
+        QCOMPARE(PassageStore::ftsTerms(QStringLiteral("* ( ) -")), QString());
+    }
+
+    void passagesAreFoundAndTheEndingIsKept() {
+        auto db = Database::openForTest();
+        const qint64 book = addBook(*db, QStringLiteral("A"));
+        const qint64 other = addBook(*db, QStringLiteral("B"));
+        PassageStore store(db->connection());
+        QVERIFY(store.put(other, { QStringLiteral("the lighthouse again") }).isOk());
+        QVERIFY(store.put(book, { QStringLiteral("old"), QStringLiteral("older") }).isOk());
+        QVERIFY(store.put(book, { QStringLiteral("a harbour"), QStringLiteral("the lighthouse stood"),
+                                  QStringLiteral("nothing here"), QStringLiteral("the lighthouse fell") }).isOk());
+
+        const QString m = QStringLiteral("m");
+        QCOMPARE(store.coverage(book, m).value().total, 4);
+        QCOMPARE(store.coverage(book, m).value().embedded, 0);
+        const auto texts = [](const Result<QList<Passage>> &found) {
+            QStringList list;
+            for (const Passage &passage : found.value())
+                list.append(passage.text);
+            return list;
+        };
+        // By words alone, before there are any vectors.
+        const QString question = QStringLiteral("what about the lighthouse?");
+        QCOMPARE(texts(store.find(book, question, m, std::nullopt, 8, std::nullopt)),
+                 (QStringList { QStringLiteral("the lighthouse stood"), QStringLiteral("the lighthouse fell") }));
+        QCOMPARE(texts(store.find(book, question, m, std::nullopt, 8, 3)), QStringList { QStringLiteral("the lighthouse stood") });
+        QVERIFY(store.find(book, question, m, std::nullopt, 8, 0).value().isEmpty());
+
+        const QList<Passage> first = store.unembedded(book, m, 3).value();
+        QCOMPARE(first.size(), 3);
+        QVERIFY(store.putVectors(m, first, { { 1, 0 }, { 0, 1 }, { 1, 0.1f } }).isOk());
+        QVERIFY(store.putVectors(m, first, { { 1, 0 } }).isErr());
+        QCOMPARE(store.unembedded(book, m, 9).value().size(), 1);
+        QCOMPARE(store.unembedded(book, QStringLiteral("another"), 9).value().size(), 4);
+        // By meaning: no word in common, and in reading order.
+        QCOMPARE(texts(store.find(book, QStringLiteral("xyz"), m, QVector<float> { 5, 0 }, 2, std::nullopt)),
+                 (QStringList { QStringLiteral("a harbour"), QStringLiteral("nothing here") }));
+
+        QCOMPARE(PassageStore::unreadFrom(0, 100), 0);
+        QCOMPARE(PassageStore::unreadFrom(0.5, 100), 49);
+        QCOMPARE(PassageStore::unreadFrom(1, 100), 100);
+
+        QVERIFY(BookRepository(db->connection()).deleteBook(book).isOk());
+        QVERIFY(store.find(book, question, m, std::nullopt, 8, std::nullopt).value().isEmpty());
+        QCOMPARE(store.coverage(other, m).value().total, 1);
+    }
+
+    void summariesAreKeptPerChapter() {
+        auto db = Database::openForTest();
+        const qint64 book = addBook(*db, QStringLiteral("A"));
+        SummaryStore store(db->connection());
+        QCOMPARE(store.get(book, QStringLiteral("1-2")).value(), QString());
+        QVERIFY(store.put(book, QStringLiteral("1-2"), QStringLiteral("one"), QStringLiteral("m")).isOk());
+        QVERIFY(store.put(book, QStringLiteral("1-2"), QStringLiteral("two"), QStringLiteral("m")).isOk());
+        QCOMPARE(store.get(book, QStringLiteral("1-2")).value(), QStringLiteral("two"));
+        QCOMPARE(store.get(book, QStringLiteral("2-3")).value(), QString());
+    }
+
+    void questionsAreCapped() {
+        const QString huge(500000, QLatin1Char('a'));
+        const Whereabouts where { QStringLiteral("T"), QString(), QString() };
+        QVERIFY(Prompts::aboutSelection(QStringLiteral("explain"), huge, huge, where).text.size() < 6000);
+        QVERIFY(Prompts::chapterSummary(huge, where).text.size() < 201000);
+        QVERIFY(!Prompts::pageSummary(QStringLiteral("x"), where).text.contains(QStringLiteral("Author")));
+        QVERIFY(Prompts::askBook(QStringLiteral("q"), {}, where, true).instructions.contains(QStringLiteral("not finished")));
+        QVERIFY(!Prompts::askBook(QStringLiteral("q"), {}, where, false).instructions.contains(QStringLiteral("not finished")));
     }
 
     // Against a server of our own: the key travels, a busy provider is asked
