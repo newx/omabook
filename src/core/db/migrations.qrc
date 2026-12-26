@@ -7,5 +7,6 @@
         <file alias="005_chunk_search.sql">migrations/005_chunk_search.sql</file>
         <file alias="006_drop_ai.sql">migrations/006_drop_ai.sql</file>
         <file alias="007_shelves.sql">migrations/007_shelves.sql</file>
+        <file alias="008_reading_sessions.sql">migrations/008_reading_sessions.sql</file>
     </qresource>
 </RCC>

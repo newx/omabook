@@ -15,6 +15,7 @@
 #include "bridge/onlinemetadata.h"
 #include "bridge/readerbridge.h"
 #include "bridge/readersettings.h"
+#include "bridge/readingstats.h"
 #include "bridge/sidebarmodel.h"
 #include "bridge/thememodel.h"
 
@@ -67,6 +68,8 @@ int main(int argc, char *argv[]) {
     qmlRegisterType<LibraryModel>(QML_URI, 1, 0, "LibraryModel");
     qmlRegisterType<BookDetailsModel>(QML_URI, 1, 0, "BookDetailsModel");
     qmlRegisterType<OnlineMetadata>(QML_URI, 1, 0, "OnlineMetadata");
+    qmlRegisterType<ReadingClock>(QML_URI, 1, 0, "ReadingClock");
+    qmlRegisterType<ReadingStatsModel>(QML_URI, 1, 0, "ReadingStatsModel");
     qmlRegisterType<SidebarModel>(QML_URI, 1, 0, "SidebarModel");
     qmlRegisterType<NotesModel>(QML_URI, 1, 0, "NotesModel");
     qmlRegisterType<ReaderBridge>(QML_URI, 1, 0, "ReaderBridge");

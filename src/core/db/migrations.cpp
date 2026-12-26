@@ -16,6 +16,7 @@ constexpr const char *kMigrations[] = {
     "005_chunk_search",
     "006_drop_ai",
     "007_shelves",
+    "008_reading_sessions",
 };
 constexpr int kMigrationCount = sizeof(kMigrations) / sizeof(kMigrations[0]);
 

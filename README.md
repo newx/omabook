@@ -157,6 +157,13 @@ are painted over the text, in PDFs as well as EPUBs.
 
 ![The reader, with a book open and a passage highlighted](docs/screenshots/reader.jpg)
 
+### Reading stats
+
+Minutes a day over the last month, days in a row, books finished, and where the
+time went. Time counts between page turns, up to five minutes a page and only
+while the window has focus, so a book left open does not count. It stays in the
+local database like everything else.
+
 ### Settings
 
 Where the library imports from. It is a short page, and deliberately so.

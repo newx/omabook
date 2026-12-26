@@ -44,6 +44,7 @@ FocusScope {
         { id: "queue",     name: "Reading queue", icon: Icons.bookmark, count: sidebar.model ? sidebar.model.count_queue : 0 },
         { id: "completed", name: "Completed",     icon: Icons.check,    count: sidebar.model ? sidebar.model.count_completed : 0 },
         { id: "notes",     name: "Highlights & notes", icon: Icons.pencil, count: sidebar.noteCount },
+        { id: "stats",     name: "Reading stats", icon: Icons.chart },
         // Only once there is something in it: most libraries never archive.
         { id: "archived",  name: "Archived",      icon: Icons.archive,  count: sidebar.model ? sidebar.model.count_archived : 0 },
         { id: "settings",  name: "Settings",      icon: Icons.sliders }

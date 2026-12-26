@@ -17,6 +17,7 @@ ApplicationWindow {
     SidebarModel { id: sidebarData }
     ThemeModel { id: themeModel }
     NotesModel { id: notesModel }
+    ReadingStatsModel { id: readingStats }
     OnlineMetadata {
         id: online
         onApplied: (bookId) => {
@@ -33,6 +34,9 @@ ApplicationWindow {
     // rather than library filters, so they are tracked separately.
     property bool showingNotes: sidebarView.current === "notes"
     property bool showingSettings: sidebarView.current === "settings"
+    property bool showingStats: sidebarView.current === "stats"
+    /// The grid, as against one of the pages that take its place.
+    readonly property bool showingBooks: !showingNotes && !showingSettings && !showingStats && !showingDetails
     /// A book's own page, over whichever list it was opened from.
     property bool showingDetails: false
 
@@ -674,7 +678,7 @@ ApplicationWindow {
             onSearched: (query) => {
                 window.showingDetails = false
                 // Neither of these is a list, so a search needs one to show in.
-                if (window.showingNotes || window.showingSettings) sidebarView.current = "all"
+                if (window.showingNotes || window.showingSettings || window.showingStats) sidebarView.current = "all"
                 library.setSearchAndReload(query)
             }
             onImportRequested: folderDialog.open()
@@ -689,7 +693,7 @@ ApplicationWindow {
             ColumnLayout {
                 anchors.fill: parent
                 spacing: 0
-                visible: !window.showingNotes && !window.showingSettings && !window.showingDetails
+                visible: window.showingBooks
 
                 QueueHelp {
                     Layout.fillWidth: true
@@ -893,6 +897,19 @@ ApplicationWindow {
                                   : "Nothing here yet."
                         }
                     }
+                }
+            }
+
+            // Built when shown, so its figures are read when they are wanted.
+            Loader {
+                id: statsLoader
+                anchors.fill: parent
+                active: window.showingStats && !window.showingDetails && !readerLoader.active
+                source: "StatsView.qml"
+                onLoaded: { item.stats = readingStats; readingStats.reload() }
+                Connections {
+                    target: statsLoader.item
+                    function onBookPicked(bookId) { window.openDetails(bookId) }
                 }
             }
 

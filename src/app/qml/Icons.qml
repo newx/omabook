@@ -60,5 +60,8 @@ QtObject {
     readonly property string archive:
         "M3.5 4.5 H20.5 V8.5 H3.5 Z M5 8.5 V19.5 H19 V8.5 M9.5 12.5 H14.5"
 
+    // Reading stats: three bars on a baseline.
+    readonly property string chart: "M4 20 H20 M7 16.5 V12 M12 16.5 V6 M17 16.5 V9.5"
+
     readonly property string plus: "M12 5 V19 M5 12 H19"
 }
