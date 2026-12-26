@@ -227,6 +227,19 @@ private slots:
         QCOMPARE(store.get(book, QStringLiteral("2-3")).value(), QString());
     }
 
+    void answersLoseTheirMarkup() {
+        const auto plain = [](const char *text) { return Prompts::plain(QString::fromUtf8(text)); };
+        QCOMPARE(plain("A section of *Notes on Falling* by Tomas."), QStringLiteral("A section of Notes on Falling by Tomas."));
+        QCOMPARE(plain("**Time**: the *fourth*, he says."), QStringLiteral("Time: the fourth, he says."));
+        QCOMPARE(plain("**The *Nautilus* sinks**"), QStringLiteral("The Nautilus sinks"));
+        QCOMPARE(plain("***Both***, __strong__ and `code`"), QStringLiteral("Both, strong and code"));
+        QCOMPARE(plain("## Summary\n* one\n  * two\n- three"), QStringLiteral("Summary\n- one\n  - two\n- three"));
+        // Not markup.
+        for (const char *text : { "2 * 3 * 4", "a*b*c", "a footnote* and another*", "snake_case_name, __init__.py",
+                                  "C# and #1", "- one\n- two" })
+            QCOMPARE(plain(text), QString::fromUtf8(text));
+    }
+
     void questionsAreCapped() {
         const QString huge(500000, QLatin1Char('a'));
         const Whereabouts where { QStringLiteral("T"), QString(), QString() };

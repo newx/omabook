@@ -99,7 +99,7 @@ void AiReader::send(const Prompt &prompt, std::function<void(const QString &)> t
         }
         m_busy = false;
         m_status.clear();
-        m_answer = answer.value();
+        m_answer = Prompts::plain(answer.value());
         if (then)
             then(m_answer);
         emit changed();
