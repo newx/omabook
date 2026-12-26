@@ -19,7 +19,16 @@ ApplicationWindow {
     NotesModel { id: notesModel }
     ReadingStatsModel { id: readingStats }
     WishlistModel { id: wishlistModel }
-    AiSettings { id: aiSettings }
+    AiSettings {
+        id: aiSettings
+        // The page went with the switch.
+        onChanged: if (window.showingAsk && !can.ask_library) sidebarView.pick("all")
+    }
+    AiLibrary {
+        id: librarian
+        ai: aiSettings
+        onLibraryChanged: sidebarData.reload()
+    }
     DeviceServer {
         id: deviceServer
         onProgressMoved: { library.reload(); sidebarData.reload(); window.refreshDetails() }
@@ -34,6 +43,7 @@ ApplicationWindow {
     BookDetailsModel {
         id: bookDetails
         onLibraryChanged: { library.reload(); sidebarData.reload() }
+        onChanged: librarian.showBook(book_id)
     }
 
     // Which view the content area shows. Some sidebar rows are destinations
@@ -42,9 +52,10 @@ ApplicationWindow {
     property bool showingSettings: sidebarView.current === "settings"
     property bool showingStats: sidebarView.current === "stats"
     property bool showingWishlist: sidebarView.current === "wishlist"
+    property bool showingAsk: sidebarView.current === "ask"
     /// The grid, as against one of the pages that take its place.
     readonly property bool showingBooks: !showingNotes && !showingSettings && !showingStats
-                                         && !showingWishlist && !showingDetails
+                                         && !showingWishlist && !showingAsk && !showingDetails
     /// A book's own page, over whichever list it was opened from.
     property bool showingDetails: false
 
@@ -665,6 +676,7 @@ ApplicationWindow {
             busy: library.busy
             noteCount: notesModel.count
             wishCount: wishlistModel.count_wanted
+            canAsk: aiSettings.can.ask_library === true
             onNewShelfRequested: shelfDialog.show(0)
             onEditRequested: (filter, name) => {
                 if (filter.startsWith("shelf:")) {
@@ -693,7 +705,7 @@ ApplicationWindow {
                 window.showingDetails = false
                 // Neither of these is a list, so a search needs one to show in.
                 if (window.showingNotes || window.showingSettings || window.showingStats
-                    || window.showingWishlist) sidebarView.current = "all"
+                    || window.showingWishlist || window.showingAsk) sidebarView.current = "all"
                 library.setSearchAndReload(query)
             }
             onImportRequested: folderDialog.open()
@@ -935,6 +947,13 @@ ApplicationWindow {
                 onBookPicked: (bookId) => window.openDetails(bookId)
             }
 
+            AskView {
+                anchors.fill: parent
+                visible: window.showingAsk && !window.showingDetails
+                librarian: librarian
+                onBookPicked: (bookId) => window.openDetails(bookId)
+            }
+
             NotesView {
                 anchors.fill: parent
                 visible: window.showingNotes && !window.showingDetails
@@ -948,6 +967,9 @@ ApplicationWindow {
                 visible: window.showingDetails
                 details: bookDetails
                 online: online
+                ai: aiSettings
+                librarian: librarian
+                onBookPicked: (bookId) => window.openDetails(bookId)
                 onCloseRequested: window.closeDetails()
                 onReadRequested: (bookId) => readerLoader.open(bookId)
                 onFavoriteToggled: (bookId) => window.toggleFavoriteAndRefreshSidebar(bookId)
