@@ -173,10 +173,11 @@ Settings shows the address and the password.
 
 A Kobo's own built-in reader does not speak either; it needs KOReader installed.
 
-### Reading stats
+### Home
 
-Minutes a day over the last month, days in a row, books finished, and where the
-time went. Time counts between page turns, up to five minutes a page and only
+Where the app opens: time read, days in a row and books finished in one row, the
+books you are reading with the latest first, then minutes a day over the last
+month and where the time went. Time counts between page turns, up to five minutes a page and only
 while the window has focus, so a book left open does not count. It stays in the
 local database like everything else.
 

@@ -608,6 +608,10 @@ updated at every page turn, so a crash costs one page.
 `day` is stored as the reader's own calendar day, and a session that crosses
 midnight becomes two. Deleting a book keeps its hours, without the title.
 
+It is shown on **Home**, the page the app opens on: the figures in one row, the
+books being read, last read first, then the last thirty days and where the time
+went. There is no page for the figures alone.
+
 ### 5.17 Wishlist
 
 `wishlist` holds what is wanted. After every import, and whenever a wish is

@@ -70,6 +70,9 @@ QString effectiveOrder(const LibraryFilter &filter, BookSort sort) {
         return QStringLiteral("(SELECT q.position FROM queue_items q "
                                "WHERE q.book_id = b.id AND q.removed_at IS NULL) ASC");
     }
+    // What was open last is what will be picked up next.
+    if (filter.kind == LibraryFilter::Kind::Reading && sort == BookSort::RecentlyAdded)
+        return QStringLiteral("p.updated_at DESC, ") + orderClause(sort);
     return orderClause(sort);
 }
 
