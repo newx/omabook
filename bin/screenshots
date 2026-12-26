@@ -46,11 +46,14 @@ for c in json.load(sys.stdin):
 }
 
 echo "Capturing into $OUT"
-# The opening image in the README is not in this list. It wants a wide window
-# showing five columns of covers, and this script gets whatever geometry the
-# window manager happens to tile the app into -- which was three columns and
-# very tall. So docs/screenshots/library.png is taken by hand, and left alone
-# by this script rather than being quietly replaced with a worse one.
+# Two kinds are not in this list and are taken by hand. The opening image,
+# library.jpg, wants a wide window, and this script gets whatever geometry the
+# window manager happens to tile the app into. The AI ones (explain, ask-book,
+# ask-library, book) want a key, and an answer to wait for.
+#
+# This photographs the library in HOME. Point HOME at a scratch one, unless
+# yours is a library you want to publish.
+shot home           5 --show home
 shot reading-queue  5 --show queue
 shot highlights     5 --show notes
 shot settings       5 --show settings
