@@ -25,7 +25,7 @@ depends=(
   'xdg-desktop-portal'
 )
 
-# Reading aloud, on this branch. Each is loaded only when it is used, and the
+# Reading aloud. Each is loaded only when it is used, and the
 # reader says which one is missing.
 optdepends=(
   'qt6-multimedia: reading aloud'
