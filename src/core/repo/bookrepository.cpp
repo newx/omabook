@@ -115,6 +115,39 @@ Result<Book> buildBook(const QSqlQuery &query) {
 
 } // namespace
 
+LibraryFilter LibraryFilter::parse(const QString &text) {
+    if (text == QStringLiteral("favorites"))
+        return LibraryFilter::favorites();
+    if (text == QStringLiteral("reading"))
+        return LibraryFilter::reading();
+    if (text == QStringLiteral("queue"))
+        return LibraryFilter::queue();
+    if (text == QStringLiteral("completed"))
+        return LibraryFilter::completed();
+    if (text == QStringLiteral("archived"))
+        return LibraryFilter::archived();
+
+    if (text.startsWith(QStringLiteral("category:"))) {
+        bool ok = false;
+        const qint64 id = text.mid(9).toLongLong(&ok);
+        if (ok)
+            return LibraryFilter::category(id);
+    }
+    if (text.startsWith(QStringLiteral("tag:"))) {
+        bool ok = false;
+        const qint64 id = text.mid(4).toLongLong(&ok);
+        if (ok)
+            return LibraryFilter::tag(id);
+    }
+    if (text.startsWith(QStringLiteral("shelf:"))) {
+        bool ok = false;
+        const qint64 id = text.mid(6).toLongLong(&ok);
+        if (ok)
+            return LibraryFilter::shelf(id);
+    }
+    return LibraryFilter::all();
+}
+
 Result<QList<Book>> BookRepository::list(const LibraryFilter &filter, BookSort sort) const {
     std::optional<ShelfRule> rule;
     if (filter.kind == LibraryFilter::Kind::Shelf) {

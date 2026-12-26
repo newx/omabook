@@ -10,6 +10,7 @@ Item {
 
     property var library: null
     property OnlineMetadata online
+    property DeviceServer devices
 
     readonly property bool ready: view.library !== null && view.library !== undefined
 
@@ -116,6 +117,65 @@ Item {
                     color: Theme.muted
                     elide: Text.ElideRight
                     font.pixelSize: 12
+                }
+            }
+
+            // ---------------------------------------------------------------
+            SettingsHeading { text: "READING DEVICES" }
+
+            SettingsRow {
+                label: "Share with devices"
+                hint: "Lets KOReader and other OPDS readers on your network browse and download these books, "
+                    + "and keeps KOReader's place in step with yours. Only while this window is open."
+
+                ChoiceRow {
+                    options: [{ value: false, label: "Off" }, { value: true, label: "On" }]
+                    current: view.devices ? view.devices.enabled : false
+                    onPicked: (value) => view.devices.enabled = value
+                }
+                Label {
+                    Layout.fillWidth: true
+                    text: view.devices ? view.devices.error : ""
+                    color: Theme.accent
+                    elide: Text.ElideRight
+                    font.pixelSize: 12
+                }
+            }
+
+            SettingsRow {
+                visible: view.devices && view.devices.enabled
+                label: "Address"
+                hint: "OPDS catalogue: the address with /opds after it. KOReader progress sync: the address alone, "
+                    + "as the custom sync server; log in rather than register. If a device cannot connect, the "
+                    + "firewall may need: sudo ufw allow " + (view.devices ? view.devices.port : "") + "/tcp"
+
+                Label {
+                    Layout.fillWidth: true
+                    text: view.devices ? view.devices.addresses.join("   ") || "not on any network" : ""
+                    color: Theme.text
+                    wrapMode: Text.WordWrap
+                    font.pixelSize: 12
+                }
+            }
+
+            SettingsRow {
+                visible: view.devices && view.devices.enabled
+                label: "Log in with"
+                hint: "The connection is not encrypted, so share only on a network you trust."
+
+                TextEdit {
+                    text: view.devices ? view.devices.user + "  /  " + view.devices.password : ""
+                    readOnly: true
+                    selectByMouse: true
+                    color: Theme.text
+                    selectionColor: Theme.accent
+                    font.pixelSize: 13
+                    font.family: "monospace"
+                }
+                FlatButton {
+                    text: "New password"
+                    tooltip: "Every device has to log in again."
+                    onClicked: view.devices.renewPassword()
                 }
             }
 

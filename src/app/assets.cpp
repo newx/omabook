@@ -54,7 +54,7 @@ QString readerDir() {
     return {};
 }
 
-QString readerUrl(const QString &bookPath, const QString &cfi) {
+QString readerUrl(const QString &bookPath, const QString &cfi, double fraction) {
     const QString dir = readerDir();
     if (dir.isEmpty()) {
         qWarning("no reader assets found; a book cannot be opened");
@@ -79,6 +79,8 @@ QString readerUrl(const QString &bookPath, const QString &cfi) {
     if (!cfi.isEmpty()) {
         url += QStringLiteral("&cfi=");
         url += QString::fromLatin1(QUrl::toPercentEncoding(cfi));
+    } else if (fraction > 0) {
+        url += QStringLiteral("&fraction=") + QString::number(fraction, 'f', 5);
     }
 
     return url;

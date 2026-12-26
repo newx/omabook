@@ -19,6 +19,10 @@ ApplicationWindow {
     NotesModel { id: notesModel }
     ReadingStatsModel { id: readingStats }
     WishlistModel { id: wishlistModel }
+    DeviceServer {
+        id: deviceServer
+        onProgressMoved: { library.reload(); sidebarData.reload(); window.refreshDetails() }
+    }
     OnlineMetadata {
         id: online
         onApplied: (bookId) => {
@@ -958,7 +962,7 @@ ApplicationWindow {
                 active: window.showingSettings && !window.showingDetails
                 visible: active
                 source: "SettingsView.qml"
-                onLoaded: { item.library = library; item.online = online }
+                onLoaded: { item.library = library; item.online = online; item.devices = deviceServer }
             }
         }
     }

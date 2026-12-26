@@ -407,6 +407,7 @@ In rough order of value.
 - [x] Shelves, by hand and by rule; star ratings
 - [x] Reading statistics
 - [x] Wishlist
+- [x] OPDS catalogue and KOReader progress sync
 - [ ] Propose `omabook` for the `[omarchy]` repository once it has users (§7.5)
 
 ## Deferred, deliberately (§9)

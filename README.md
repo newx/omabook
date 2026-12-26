@@ -7,8 +7,9 @@ position, highlights and notes as you go.
 **This branch has no AI.** No assistant, no summaries, no question answering, no
 reading aloud, and nothing that talks to a model or a speech service - see
 *AI features branch* below. The books, the database and the covers are
-local, and out of the box it reaches the network for nothing at all. The one
-thing that can is looking a book up online, which is off until you switch it on.
+local, and out of the box it reaches the network for nothing at all. Two
+things can, and both are off until you switch them on: looking a book up online,
+and sharing with your reading devices.
 
 ![The library, a grid of book covers](docs/screenshots/library.png)
 
@@ -161,6 +162,16 @@ are painted over the text, in PDFs as well as EPUBs.
 
 Books you want and do not have. Import one and it is ticked off by itself: the
 title, author and file name are compared here, and nothing is sent anywhere.
+
+### Reading devices
+
+**Settings → Reading devices** shares the library with your own network while the
+window is open. KOReader and any other OPDS reader can browse, search and download
+at `http://<this machine>:8642/opds`. KOReader's *Progress sync*, pointed at the
+same address as a custom server, keeps its place in step with yours, both ways.
+Settings shows the address and the password.
+
+A Kobo's own built-in reader does not speak either; it needs KOReader installed.
 
 ### Reading stats
 

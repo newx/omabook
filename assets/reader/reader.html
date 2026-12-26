@@ -74,6 +74,8 @@ const params = new URLSearchParams(location.search)
 // turned into a fragment that truncated the fetch.
 const bookUrl = params.get('file')
 const startCfi = params.get('cfi') || null
+// How far another device had got, when that is all it could say.
+const startFraction = Number(params.get('fraction')) || 0
 const isPdf = bookUrl ? /\.pdf(\?|#|$)/i.test(bookUrl) : false
 
 // The text of what is actually on screen. The range from the relocate event is
@@ -545,7 +547,8 @@ const openBook = async () => {
     view.renderer?.setAttribute('flow', 'paginated')
     view.renderer?.setAttribute('max-column-count', '1')
 
-    await view.init({ lastLocation: startCfi, showTextStart: !startCfi })
+    if (!startCfi && startFraction > 0) await view.goToFraction(startFraction)
+    else await view.init({ lastLocation: startCfi, showTextStart: !startCfi })
     message('')
     if (bridge) {
       bridge.bookOpened(JSON.stringify(flattenToc(book.toc)), Boolean(view.isFixedLayout))
