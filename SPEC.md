@@ -498,6 +498,25 @@ question to the library.
 - **Suggest category and tags**: offered as buttons on the book's page and never
   applied by itself. Names already in use win over new spellings of them.
 
+### 5.8a Highlights by AI
+
+`AiHighlights`, with `Highlighter` and `AiMarkStore` in core. The model reads ahead of
+the reader and marks the few passages worth noticing, each with a short note.
+
+- **It sends by itself**, the only feature that does, so it starts switched off. By
+  itself it reads the chapter on screen and the next one with any text, three seconds
+  after a page settles. The rest of the book is a button. A part is recorded as read
+  even when nothing in it was marked, so none is paid for twice.
+- After a failure, or *Stop*, it waits to be asked again.
+- A part is one section of an EPUB or twenty pages of a PDF, sent in pieces of 12,000
+  characters cut at sentence ends, with at most one mark per 6,000 characters asked for.
+- **A quote that is not in the text is thrown away.** Comparison is on letters and
+  digits, since spacing, hyphens and quotation marks are where extractions differ, and
+  what is stored is the book's own wording. The page finds it again the same way.
+- Marks live in `ai_highlights`, apart from `notes`, in a colour of their own.
+  *Keep* copies one into the reader's notes. The list beside the page stops at the
+  place on screen, because the marks ahead tell what is coming.
+
 ### 5.9 Progress and completion
 
 One `reading_progress` row per book, written on relocate, debounced. Fractions

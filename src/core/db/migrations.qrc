@@ -11,5 +11,6 @@
         <file alias="009_wishlist.sql">migrations/009_wishlist.sql</file>
         <file alias="010_device_sync.sql">migrations/010_device_sync.sql</file>
         <file alias="011_ai.sql">migrations/011_ai.sql</file>
+        <file alias="012_ai_highlights.sql">migrations/012_ai_highlights.sql</file>
     </qresource>
 </RCC>

@@ -115,6 +115,7 @@ Item {
     // Anything the assistant could do here, given what is switched on.
     readonly property var can: reader.ai ? reader.ai.can : ({})
     readonly property bool canAssist: can.explain === true || can.summaries === true || can.ask_book === true
+                                      || can.highlights === true
     property bool showingAssistant: false
     onCanChanged: if (bridgeObject.connected) reader.applyAssist()
 
@@ -123,6 +124,23 @@ Item {
     }
 
     AiReader { id: assistant; ai: reader.ai; book_id: reader.bookId }
+
+    AiHighlights {
+        id: highlighter
+        ai: reader.ai
+        book_id: reader.bookId
+        place: bridgeObject.section
+        onMarksChanged: reader.paintMarks()
+    }
+
+    // The model says the marks changed at every page turn, because the list
+    // beside the page did; the page only needs to hear of new ones.
+    property string paintedMarks: "[]"
+    function paintMarks() {
+        if (!bridgeObject.connected || highlighter.marks_json === reader.paintedMarks) return
+        reader.paintedMarks = highlighter.marks_json
+        view.runJavaScript("window.omabookSetMarks(" + JSON.stringify(reader.paintedMarks) + ")")
+    }
 
     // "a" for the assistant.
     Shortcut {
@@ -228,6 +246,25 @@ Item {
         onChapterSent: (key, title, text, firstPage, lastPage) =>
             assistant.summarizeChapter(key, title, text, firstPage, lastPage)
 
+        onMarkPicked: (id) => {
+            reader.showingAssistant = true
+            assistPanel.pickedMark = id
+        }
+        // Kept: it becomes a note like any other, and stops being the model's.
+        onMarkAnchored: (id, cfi, fraction) => {
+            var mark = highlighter.mark(id)
+            if (cfi === "" || !mark.quote || !reader.notes) {
+                assistPanel.markProblem = "That passage could not be found on the page."
+                return
+            }
+            if (reader.notes.saveAnnotation(reader.bookId, cfi, mark.quote, mark.note, fraction) <= 0) {
+                assistPanel.markProblem = "It could not be saved."
+                return
+            }
+            highlighter.drop(id)
+            reader.paintAnnotations()
+        }
+
         onRelocated: {
             // Persist position as the reader moves. Debounced so a fast page
             // flick does not mean a write per frame.
@@ -240,6 +277,7 @@ Item {
             if (connected) readingClock.start(reader.bookId)
             if (connected) reader.applyAppearance()
             if (connected) reader.applyAssist()
+            if (connected) reader.paintMarks()
             if (reader.probingHighlight && connected) highlightProbe.start()
             if (!reader.verifying || !connected) return
             verifyTimeout.stop()
@@ -472,7 +510,10 @@ Item {
             Layout.fillHeight: true
             visible: reader.showingAssistant && reader.canAssist
             assistant: assistant
+            highlighter: highlighter
             can: reader.can
+            onMarkOpened: (id) => view.runJavaScript("window.omabookGoToMark(" + id + ")")
+            onMarkKept: (id) => view.runJavaScript("window.omabookKeepMark(" + id + ")")
             onCloseRequested: {
                 reader.showingAssistant = false
                 view.forceActiveFocus()
