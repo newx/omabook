@@ -11,7 +11,7 @@ local, and out of the box it reaches the network for nothing at all. Three
 things can, and all are off until you switch them on: AI, looking a book up online,
 and sharing with your reading devices.
 
-![The library, a grid of book covers](docs/screenshots/library.png)
+![The library, a grid of book covers](docs/screenshots/library.jpg)
 
 ## Install
 
@@ -182,15 +182,18 @@ month and where the time went. Time counts between page turns, up to five minute
 while the window has focus, so a book left open does not count. It stays in the
 local database like everything else.
 
+![The Home page: reading time in one row, the books being read, and minutes a day](docs/screenshots/home.jpg)
+
 ### Settings
 
-Where the library imports from. It is a short page, and deliberately so.
+Where the library imports from, and a switch for each thing that can reach the
+network, with a sentence saying what it sends.
 
 ![The settings page](docs/screenshots/settings.jpg)
 
-The images above are regenerated with `bin/screenshots`, which needs Wayland
-and Hyprland — it launches each screen and crops the compositor's output to the
-window.
+`bin/screenshots` retakes most of the images on this page. It needs Wayland and
+Hyprland: it launches each screen and crops the compositor's output to the window.
+It photographs whatever library is in `HOME`. The ones here are public-domain books.
 
 ## AI features
 
@@ -218,6 +221,22 @@ model hosts may keep it is a setting in your OpenRouter account.
   own computer, or from the desktop. The last two need no key, and nothing leaves the
   machine. Needs `qt6-multimedia` and `qt6-multimedia-ffmpeg`, or `qt6-speech` for the
   desktop voice.
+
+A phrase explained while reading:
+
+![A phrase in Moby-Dick selected and explained in the assistant panel](docs/screenshots/explain.jpg)
+
+A question about the book, answered only from what has been read:
+
+![Why does Ishmael go to sea? Answered from the first chapter](docs/screenshots/ask-book.jpg)
+
+A question to the whole library:
+
+![What do I have on the history of astronomy? Three books, with a reason for each](docs/screenshots/ask-library.jpg)
+
+A book's own page, with suggested tags and similar books:
+
+![The page of On Growth and Form, with suggested tags and similar books](docs/screenshots/book.jpg)
 
 ## Requirements
 
