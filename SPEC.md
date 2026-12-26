@@ -608,6 +608,14 @@ updated at every page turn, so a crash costs one page.
 `day` is stored as the reader's own calendar day, and a session that crosses
 midnight becomes two. Deleting a book keeps its hours, without the title.
 
+### 5.17 Wishlist
+
+`wishlist` holds what is wanted. After every import, and whenever a wish is
+added, the wanted ones are looked for in the library. An equal ISBN is a match;
+otherwise the main title has to appear as whole words in the book's title, author
+or file name, and a short one ("Dune") must also be the entire main title or come
+with the author's surname. It works on local text only.
+
 ## 6. Process model, services, and the deferred server
 
 ### 6.1 No daemon, by construction

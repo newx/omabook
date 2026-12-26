@@ -11,6 +11,7 @@ FocusScope {
     property string current: "all"
     property bool busy: false
     property int noteCount: 0
+    property int wishCount: 0
 
     signal filterPicked(string filter)
     signal importRequested()
@@ -44,6 +45,7 @@ FocusScope {
         { id: "queue",     name: "Reading queue", icon: Icons.bookmark, count: sidebar.model ? sidebar.model.count_queue : 0 },
         { id: "completed", name: "Completed",     icon: Icons.check,    count: sidebar.model ? sidebar.model.count_completed : 0 },
         { id: "notes",     name: "Highlights & notes", icon: Icons.pencil, count: sidebar.noteCount },
+        { id: "wishlist",  name: "Wishlist",      icon: Icons.star,     count: sidebar.wishCount },
         { id: "stats",     name: "Reading stats", icon: Icons.chart },
         // Only once there is something in it: most libraries never archive.
         { id: "archived",  name: "Archived",      icon: Icons.archive,  count: sidebar.model ? sidebar.model.count_archived : 0 },

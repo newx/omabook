@@ -406,6 +406,7 @@ In rough order of value.
 - [ ] Match the active Omarchy theme's accent beyond dark/light
 - [x] Shelves, by hand and by rule; star ratings
 - [x] Reading statistics
+- [x] Wishlist
 - [ ] Propose `omabook` for the `[omarchy]` repository once it has users (§7.5)
 
 ## Deferred, deliberately (§9)

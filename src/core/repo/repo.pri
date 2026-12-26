@@ -5,7 +5,8 @@ HEADERS += \
     $$PWD/readingsessions.h \
     $$PWD/settingsrepository.h \
     $$PWD/shelfrepository.h \
-    $$PWD/taxonomy.h
+    $$PWD/taxonomy.h \
+    $$PWD/wishlist.h
 
 SOURCES += \
     $$PWD/bookrepository.cpp \
@@ -14,4 +15,5 @@ SOURCES += \
     $$PWD/readingsessions.cpp \
     $$PWD/settingsrepository.cpp \
     $$PWD/shelfrepository.cpp \
-    $$PWD/taxonomy.cpp
+    $$PWD/taxonomy.cpp \
+    $$PWD/wishlist.cpp

@@ -8,5 +8,6 @@
         <file alias="006_drop_ai.sql">migrations/006_drop_ai.sql</file>
         <file alias="007_shelves.sql">migrations/007_shelves.sql</file>
         <file alias="008_reading_sessions.sql">migrations/008_reading_sessions.sql</file>
+        <file alias="009_wishlist.sql">migrations/009_wishlist.sql</file>
     </qresource>
 </RCC>

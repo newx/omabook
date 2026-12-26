@@ -63,5 +63,9 @@ QtObject {
     // Reading stats: three bars on a baseline.
     readonly property string chart: "M4 20 H20 M7 16.5 V12 M12 16.5 V6 M17 16.5 V9.5"
 
+    // Wishlist: a star.
+    readonly property string star:
+        "M12 3.5 L14.6 9.1 L20.7 9.8 L16.2 14 L17.4 20 L12 17 L6.6 20 L7.8 14 L3.3 9.8 L9.4 9.1 Z"
+
     readonly property string plus: "M12 5 V19 M5 12 H19"
 }

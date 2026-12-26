@@ -17,6 +17,7 @@
 #include "bridge/readersettings.h"
 #include "bridge/readingstats.h"
 #include "bridge/sidebarmodel.h"
+#include "bridge/wishlistmodel.h"
 #include "bridge/thememodel.h"
 
 // The QML module the .qml files import.
@@ -70,6 +71,7 @@ int main(int argc, char *argv[]) {
     qmlRegisterType<OnlineMetadata>(QML_URI, 1, 0, "OnlineMetadata");
     qmlRegisterType<ReadingClock>(QML_URI, 1, 0, "ReadingClock");
     qmlRegisterType<ReadingStatsModel>(QML_URI, 1, 0, "ReadingStatsModel");
+    qmlRegisterType<WishlistModel>(QML_URI, 1, 0, "WishlistModel");
     qmlRegisterType<SidebarModel>(QML_URI, 1, 0, "SidebarModel");
     qmlRegisterType<NotesModel>(QML_URI, 1, 0, "NotesModel");
     qmlRegisterType<ReaderBridge>(QML_URI, 1, 0, "ReaderBridge");
