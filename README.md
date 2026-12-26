@@ -4,11 +4,11 @@ A book library and reader for Omarchy, built with Qt Quick and C++. Reads EPUB,
 PDF, MOBI and AZW3, follows your system light/dark theme, and keeps your reading
 position, highlights and notes as you go.
 
-**This branch has no AI.** No assistant, no summaries, no question answering, no
-reading aloud, and nothing that talks to a model or a speech service - see
-*AI features branch* below. The books, the database and the covers are
-local, and out of the box it reaches the network for nothing at all. Two
-things can, and both are off until you switch them on: looking a book up online,
+**The AI is optional and off.** One switch in Settings turns it on, each feature has
+its own switch below that, and it runs on your own key - see *AI features* below.
+The books, the database and the covers are
+local, and out of the box it reaches the network for nothing at all. Three
+things can, and all are off until you switch them on: AI, looking a book up online,
 and sharing with your reading devices.
 
 ![The library, a grid of book covers](docs/screenshots/library.png)
@@ -131,8 +131,9 @@ and back does not quietly change what you are looking at.
 Single-letter keys do nothing while you are typing in the search field, so
 looking for *Shape Up* does not send you to the sidebar on the first keystroke.
 
-In a book, `←`/`→`, `PageUp`/`PageDown` and `Space` turn pages, and `Escape`
-returns to the library.
+In a book, `←`/`→`, `PageUp`/`PageDown` and `Space` turn pages, `t`
+opens the contents, `a` the assistant when AI is on, and `Escape` returns to the
+library.
 
 ## Screens
 
@@ -191,11 +192,38 @@ The images above are regenerated with `bin/screenshots`, which needs Wayland
 and Hyprland — it launches each screen and crops the compositor's output to the
 window.
 
+## AI features
+
+**Settings → AI**. Switch it on, paste an [OpenRouter](https://openrouter.ai/keys)
+key, and choose which features you want. The key is kept in a file of its own that
+only you can read. Both models can be changed, and Settings shows what they cost.
+
+Text from your books goes to OpenRouter when a feature needs it, and only then. Which
+model hosts may keep it is a setting in your OpenRouter account.
+
+- **Explain a selection.** Select text while reading and choose *Explain*, *Context*
+  or *Define*.
+- **Summaries** of the page or the chapter, in the assistant panel (`a`). Chapter
+  summaries are kept.
+- **Ask about a book.** By default it answers only from what you have read so far, so
+  it cannot give the ending away.
+- **Highlights by AI**: the passages worth noticing, marked as you go with a short note.
+  Keep the ones you like. Off until you switch it on, because it sends chapters by itself.
+- **Similar books** on every book's page, by what the books are about.
+- **Ask your library**, in the sidebar. "What do I have on the history of science?"
+  comes back as a short list with a reason for each, which you can keep as a shelf.
+- **Suggest category and tags** for a book. You pick which to take.
+- **Read aloud**, a page or on to the end of the book, turning the pages. The voice comes
+  from OpenRouter, from a [Kokoro](https://github.com/remsky/Kokoro-FastAPI) server on your
+  own computer, or from the desktop. The last two need no key, and nothing leaves the
+  machine. Needs `qt6-multimedia` and `qt6-multimedia-ffmpeg`, or `qt6-speech` for the
+  desktop voice.
+
 ## Requirements
 
 Qt 6 (`qt6-base`, `qt6-declarative`, `qt6-webengine`, `qt6-webchannel`,
 `qt6-imageformats`, `qt6-svg`), `poppler` for PDF covers and text, and
-`xdg-desktop-portal` with a backend. There is nothing optional to install.
+`xdg-desktop-portal` with a backend. Reading aloud has optional ones, named above.
 
 ## Building
 
@@ -230,19 +258,6 @@ also where the conventions and the traps are written down.
 If the package is installed, note that `/usr/share/omabook/reader` takes
 precedence over the copy in your source tree, so a change to the reader needs a
 reinstall — or point `OMABOOK_READER_DIR` at the checkout.
-
-## Branches
-
-`main-with-ai-features` is the full application: an assistant in the reader,
-questions answered from the whole library, page summaries, and reading aloud
-with automatic page turns.
-
-**main branch removes all of it**, and it is a real reduction rather than a
-hidden switch. Around 4,200 lines of C++ and three QML screens are gone, along
-with the dependencies on `qt6-multimedia`, `qt6-multimedia-ffmpeg` and
-`qt6-speech`. Migration 006 drops the embedding and summary tables too, which on
-a fully indexed library took the database from 45 MB to 212 KB.
-
 
 ## History
 

@@ -9,11 +9,16 @@
 #include <cstdio>
 #include <cstring>
 
+#include "bridge/aihighlights.h"
+#include "bridge/ailibrary.h"
+#include "bridge/aireader.h"
+#include "bridge/aisettings.h"
 #include "bridge/bookdetailsmodel.h"
 #include "bridge/deviceserver.h"
 #include "bridge/librarymodel.h"
 #include "bridge/notesmodel.h"
 #include "bridge/onlinemetadata.h"
+#include "bridge/readaloud.h"
 #include "bridge/readerbridge.h"
 #include "bridge/readersettings.h"
 #include "bridge/readingstats.h"
@@ -67,6 +72,11 @@ int main(int argc, char *argv[]) {
     // That is what lets each of these exist more than once with independent
     // state (SPEC 5.13), which a context property could not do.
     qmlRegisterType<ThemeModel>(QML_URI, 1, 0, "ThemeModel");
+    qmlRegisterType<AiHighlights>(QML_URI, 1, 0, "AiHighlights");
+    qmlRegisterType<AiLibrary>(QML_URI, 1, 0, "AiLibrary");
+    qmlRegisterType<ReadAloud>(QML_URI, 1, 0, "ReadAloud");
+    qmlRegisterType<AiReader>(QML_URI, 1, 0, "AiReader");
+    qmlRegisterType<AiSettings>(QML_URI, 1, 0, "AiSettings");
     qmlRegisterType<LibraryModel>(QML_URI, 1, 0, "LibraryModel");
     qmlRegisterType<BookDetailsModel>(QML_URI, 1, 0, "BookDetailsModel");
     qmlRegisterType<OnlineMetadata>(QML_URI, 1, 0, "OnlineMetadata");

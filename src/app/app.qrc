@@ -1,6 +1,10 @@
 <RCC>
     <qresource prefix="/">
+        <file alias="AiSection.qml">qml/AiSection.qml</file>
         <file alias="AppearancePopup.qml">qml/AppearancePopup.qml</file>
+        <file alias="AnswerBox.qml">qml/AnswerBox.qml</file>
+        <file alias="AskView.qml">qml/AskView.qml</file>
+        <file alias="AssistPanel.qml">qml/AssistPanel.qml</file>
         <file alias="BookCard.qml">qml/BookCard.qml</file>
         <file alias="BrandMark.qml">qml/BrandMark.qml</file>
         <file alias="Chip.qml">qml/Chip.qml</file>
@@ -17,6 +21,7 @@
         <file alias="Main.qml">qml/Main.qml</file>
         <file alias="NameDialog.qml">qml/NameDialog.qml</file>
         <file alias="NoteDialog.qml">qml/NoteDialog.qml</file>
+        <file alias="MarkList.qml">qml/MarkList.qml</file>
         <file alias="NotesView.qml">qml/NotesView.qml</file>
         <file alias="QueueHelp.qml">qml/QueueHelp.qml</file>
         <file alias="Reader.qml">qml/Reader.qml</file>
@@ -30,6 +35,9 @@
         <file alias="ShelfDialog.qml">qml/ShelfDialog.qml</file>
         <file alias="SidebarRow.qml">qml/SidebarRow.qml</file>
         <file alias="SidebarSection.qml">qml/SidebarSection.qml</file>
+        <file alias="VoicePlayer.qml">qml/VoicePlayer.qml</file>
+        <file alias="SystemVoice.qml">qml/SystemVoice.qml</file>
+        <file alias="SimilarBooks.qml">qml/SimilarBooks.qml</file>
         <file alias="HomeView.qml">qml/HomeView.qml</file>
         <file alias="Theme.qml">qml/Theme.qml</file>
         <file alias="VectorIcon.qml">qml/VectorIcon.qml</file>

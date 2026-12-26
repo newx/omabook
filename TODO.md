@@ -19,7 +19,9 @@ Read it before starting any phase.
 
 ## Phase S — Strip the AI and speech features — **done**
 
-This branch is the library and reader alone. The reduction is real rather than a
+Both came back later in another shape, on the reader's own key: see Phase P3.
+
+What this phase left was the library and reader alone. The reduction is real rather than a
 switch: the code is deleted, the dependencies are gone, and the schema has been
 dropped.
 
@@ -220,13 +222,14 @@ and it is the cheapest place to be wrong.
 
 ---
 
-## Phase P3 — Speech and AI core — **removed on this branch**
+## Phase P3 — AI, on the reader's own key
 
-Built in full, then deleted here along with the features it served (SPEC §5.4
-to §5.8). It stands on `main-with-ai-features`: the Kokoro client and sentence
-chunker, Ollama and Anthropic, the work policy and its AC-power detection,
-vectors and cosine, the prompts, the indexer and the assistant. 53 of the
-suite's tests went with it.
+- [x] One switch and one per feature, OpenRouter client, key and models in Settings (§5.5)
+- [x] Explain, context and define for a selection; page and chapter summaries (§5.6)
+- [x] Questions about the open book, free of spoilers by default (§5.7)
+- [x] Reading aloud, by the provider, a server at home or the desktop (§5.4)
+- [x] Highlights by AI, ahead of the reader or for a whole book (§5.8a)
+- [x] Similar books, questions to the library, suggested category and tags (§5.8)
 
 ## Phase P4 — Application shell
 
@@ -336,10 +339,11 @@ project, and an early spike is why the handshake rule exists.
 
 ---
 
-## Phase P7 — Reading aloud and the assistant — **removed on this branch**
+## Phase P7 — Reading aloud and the assistant — **replaced**
 
 `TtsController` and `AiController`, their worker threads, and `AiPanel.qml`,
-`AskView.qml` and `AnswerBox.qml`. See `main-with-ai-features`.
+`AskView.qml` and `AnswerBox.qml`, all removed in Phase S. What replaced them is in
+Phase P3.
 
 ## Phase P8 — End-to-end check
 

@@ -116,7 +116,7 @@ Result<FileMetadata> readMetadata(const QString &path) {
     return Result<FileMetadata>::ok(meta);
 }
 
-Result<QString> extractText(const QString &path) {
+Result<QStringList> sectionTexts(const QString &path) {
     QZipReader zip(path);
     if (!zip.isReadable())
         return Error::zip(QStringLiteral("%1 is not a readable zip").arg(path));
@@ -135,12 +135,13 @@ Result<QString> extractText(const QString &path) {
         return opfResult.error();
     const QByteArray opf = opfResult.value();
 
-    QString out;
+    QStringList texts;
     qint64 total = 0;
     const QStringList hrefs = spineHrefs(opf);
     for (const QString &href : hrefs) {
         const QString resolved = resolveRelative(opfPath, href);
         const Result<QByteArray> xhtmlResult = readZipText(zip, resolved);
+        texts.append(QString());
         if (xhtmlResult.isErr())
             continue; // one unreadable document is skipped, not fatal
 
@@ -159,10 +160,21 @@ Result<QString> extractText(const QString &path) {
                                        .arg(MAX_TOTAL_TEXT_BYTES));
         }
 
-        out.append(text);
-        out.append(QStringLiteral("\n\n"));
+        texts.last() = text;
     }
 
+    return Result<QStringList>::ok(texts);
+}
+
+Result<QString> extractText(const QString &path) {
+    const Result<QStringList> texts = sectionTexts(path);
+    if (texts.isErr())
+        return texts.error();
+    QString out;
+    for (const QString &text : texts.value()) {
+        if (!text.isEmpty())
+            out.append(text + QStringLiteral("\n\n"));
+    }
     return Result<QString>::ok(out);
 }
 

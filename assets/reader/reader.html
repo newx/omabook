@@ -33,6 +33,8 @@
     background: transparent; color: inherit; border: 0; cursor: pointer;
     padding: 6px 10px; border-radius: 4px; font: inherit;
   }
+  #sel-toolbar .assist { display: none; }
+  #sel-toolbar.assisting .assist { display: block; }
   #sel-toolbar button:hover {
     background: color-mix(in srgb, CanvasText 12%, transparent);
   }
@@ -46,6 +48,9 @@
   <div id="sel-toolbar">
     <button id="btn-highlight">Highlight</button>
     <button id="btn-note">Note</button>
+    <button class="assist" data-mode="explain">Explain</button>
+    <button class="assist" data-mode="context">Context</button>
+    <button class="assist" data-mode="define">Define</button>
   </div>
 
 <!-- Must run before any module that touches pdf.js. -->
@@ -127,7 +132,7 @@ const showToolbarFor = (doc, range) => {
   catch (e) { console.warn('omabook: getCFI failed', e) }
   if (!cfi) { hideToolbar(); return }
 
-  pendingSelection = { cfi, text }
+  pendingSelection = { cfi, text, range: range.cloneRange(), doc }
 
   // Map the iframe rect into this document.
   const rect = range.getBoundingClientRect()
@@ -205,6 +210,28 @@ document.getElementById('btn-note').addEventListener('click', () => {
                      view.lastLocation?.fraction ?? 0)
   hideToolbar()
 })
+
+// The text on both sides of a selection, so that whoever explains it can tell
+// who "he" is.
+const textAround = ({ doc, range }) => {
+  const before = doc.createRange()
+  before.setStart(doc.body, 0)
+  before.setEnd(range.startContainer, range.startOffset)
+  const after = doc.createRange()
+  after.setStart(range.endContainer, range.endOffset)
+  after.setEnd(doc.body, doc.body.childNodes.length)
+  return before.toString().slice(-1300) + range.toString() + after.toString().slice(0, 1300)
+}
+
+for (const button of toolbar.querySelectorAll('.assist'))
+  button.addEventListener('click', () => {
+    if (!pendingSelection || !bridge) return
+    let around = ''
+    try { around = textAround(pendingSelection) }
+    catch (e) { console.warn('omabook: no text around the selection', e) }
+    bridge.requestAssist(button.dataset.mode, pendingSelection.text, around)
+    hideToolbar()
+  })
 
 // Paint saved annotations. foliate resolves the CFI and hands back a draw
 // callback; this is the only place a highlight is actually painted.
@@ -335,15 +362,19 @@ const paintFixedLayoutAnnotations = () => {
       pointerEvents: 'none', zIndex: '10',
     })
 
-    for (const a of annotations) {
-      if (!a.cfi) continue
+    // FixedLayout does not say which page a document is; the location does.
+    const page = view.lastLocation?.section?.current
+    const here = marks.filter(m => m.place === page)
+    const letters = here.length > 0 ? lettersOf(doc) : null
+    for (const a of [...here, ...annotations]) {
+      if (!a.cfi && !letters) continue
 
       // resolveNavigation gives an anchor function, but not which of the
       // spread's two iframes it belongs to -- that is the index FixedLayout
       // does not report. Try it against this document and let an empty result
       // say it belongs to the other one.
-      let range = rangeForQuote(doc, a.quote)
-      if (!range) {
+      let range = a.cfi ? rangeForQuote(doc, a.quote) : rangeForMark(doc, a.quote, letters)
+      if (!range && a.cfi) {
         // No quote stored, or it is not on this page. Fall back to the CFI,
         // which is right often enough to be worth trying and is all there is
         // for an annotation saved before quotes were carried through.
@@ -360,7 +391,7 @@ const paintFixedLayoutAnnotations = () => {
       if (!rects || rects.length === 0) continue
 
       const g = doc.createElementNS(svgNS, 'g')
-      g.setAttribute('fill', a.hasBody ? '#f5a623' : '#ffd54a')
+      g.setAttribute('fill', !a.cfi ? MARK_COLOR : a.hasBody ? '#f5a623' : '#ffd54a')
       g.style.opacity = '.3'
       for (const { left, top, width, height } of rects) {
         if (width <= 0 || height <= 0) continue
@@ -382,6 +413,116 @@ const paintFixedLayoutAnnotations = () => {
   return drawn
 }
 
+// Passages the model picked out. They are anchored by their words alone, on
+// letters and digits: the text they were picked from was extracted by other
+// code than this, and spacing, hyphens and quotation marks are where two
+// extractions differ. In a fixed-layout book paintFixedLayoutAnnotations
+// draws them along with the rest.
+const MARK_COLOR = '#4fb3a5'
+let marks = []
+
+const lettersOf = (doc) => {
+  const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT)
+  let text = ''
+  const map = []
+  while (walker.nextNode()) {
+    const node = walker.currentNode
+    if (/^(script|style)$/i.test(node.parentElement?.tagName ?? '')) continue
+    const value = node.nodeValue || ''
+    for (let i = 0; i < value.length; i++) {
+      if (!/[\p{L}\p{N}]/u.test(value[i])) continue
+      // One for one, or the map goes out of step.
+      text += value[i].toLowerCase()[0]
+      map.push({ node, offset: i })
+    }
+  }
+  return { text, map }
+}
+
+const rangeForMark = (doc, quote, letters = lettersOf(doc)) => {
+  const needle = Array.from({ length: quote.length }, (_, i) => quote[i])
+    .filter(c => /[\p{L}\p{N}]/u.test(c)).map(c => c.toLowerCase()[0]).join('')
+  const at = needle.length < 12 ? -1 : letters.text.indexOf(needle)
+  if (at === -1) return null
+  const first = letters.map[at]
+  const last = letters.map[at + needle.length - 1]
+  const range = doc.createRange()
+  range.setStart(first.node, first.offset)
+  range.setEnd(last.node, last.offset + 1)
+  return range
+}
+
+// What each overlayer has on it, so that a page turn does not draw it again.
+const drawnMarks = new WeakMap()
+const paintMarks = async () => {
+  const { Overlayer } = await import('./foliate-js/overlayer.js')
+  for (const { doc, overlayer, index } of view.renderer?.getContents?.() || []) {
+    if (!doc?.body || !overlayer) continue
+    const drawn = drawnMarks.get(overlayer) ?? new Set()
+    drawnMarks.set(overlayer, drawn)
+    for (const id of [...drawn]) {
+      if (marks.some(m => m.id === id)) continue
+      overlayer.remove(`mark:${id}`)
+      drawn.delete(id)
+    }
+    // A sentence can recur in another chapter, where it was not what was picked.
+    const missing = marks.filter(m => m.place === index && !drawn.has(m.id))
+    if (missing.length === 0) continue
+    const letters = lettersOf(doc)
+    for (const { id, quote } of missing) {
+      const range = rangeForMark(doc, quote, letters)
+      if (!range) continue
+      overlayer.add(`mark:${id}`, range, Overlayer.highlight, { color: MARK_COLOR })
+      drawn.add(id)
+    }
+  }
+}
+
+window.omabookSetMarks = (json) => {
+  try { marks = JSON.parse(json || '[]') } catch (e) { marks = [] }
+  schedulePaint()
+  return marks.length
+}
+
+view.addEventListener('show-annotation', (e) => {
+  const id = /^mark:(\d+)$/.exec(e.detail?.value ?? '')?.[1]
+  if (id) bridge?.pickMark(Number(id))
+})
+
+const goToMark = (mark) => view.isFixedLayout
+  ? view.goTo(mark.place)
+  : view.renderer.goTo({ index: mark.place, anchor: doc => rangeForMark(doc, mark.quote) ?? 0 })
+
+window.omabookGoToMark = (id) => {
+  const mark = marks.find(m => m.id === id)
+  if (mark) goToMark(mark).catch?.(e => console.warn('omabook: could not go to a mark', e))
+  return Boolean(mark)
+}
+
+// Where a mark is, as a CFI, for keeping it among the reader's own. The page
+// is turned to it first: a PDF has no text to look in until it is on screen.
+window.omabookKeepMark = (id) => {
+  (async () => {
+    const mark = marks.find(m => m.id === id)
+    if (!mark) { bridge.sendMarkAnchor(id, '', 0); return }
+    await goToMark(mark)
+    for (const deadline = Date.now() + 4000; Date.now() < deadline;) {
+      for (const { doc } of view.renderer?.getContents?.() || []) {
+        const range = doc?.body ? rangeForMark(doc, mark.quote) : null
+        if (!range) continue
+        bridge.sendMarkAnchor(id, view.getCFI(mark.place, range), view.lastLocation?.fraction ?? 0)
+        return
+      }
+      await new Promise(r => setTimeout(r, 100))
+    }
+    bridge.sendMarkAnchor(id, '', 0)
+  })().catch(e => {
+    console.error('omabook: could not anchor a mark', e)
+    bridge?.sendMarkAnchor(id, '', 0)
+  })
+  return true
+}
+
 // The rects are viewport coordinates, so they stop being true the moment the
 // page is re-laid out. A fixed-layout page does not scroll, but it does resize.
 // Always deferred, and coalesced. getClientRects() returns nothing until the
@@ -395,6 +536,7 @@ const schedulePaint = () => {
   fixedPaintTimer = setTimeout(() => {
     fixedPaintTimer = null
     paintFixedLayoutAnnotations()
+    paintMarks().catch(e => console.warn('omabook: could not paint marks', e))
   }, 80)
 }
 
@@ -424,6 +566,7 @@ view.addEventListener('relocate', (e) => {
   if (bridge) {
     bridge.pageChanged(cfi, fraction, visibleText(d), label, page)
     bridge.sectionChanged(d.tocItem?.href || '')
+    bridge.sectionShown(d.section?.current ?? currentIndex)
   }
 })
 
@@ -434,32 +577,67 @@ window.omabookNext = () => { view.next(); return true }
 window.omabookPrev = () => { view.prev(); return true }
 window.omabookGoTo = (target) => { view.goTo(target); return true }
 
-// What is on screen right now. Reading aloud asks for this at the moment the
-// button is clicked, rather than trusting the text cached at the last
-// relocate, so it always starts at the top of the page in front of the reader.
-window.omabookPageText = () => visibleText(view.lastLocation)
-
-// Turn the page and hand back the new page's text. This is the primitive the
-// TTS autoplay loop is built on: it resolves only once the page has actually
-// moved, and to null at the end of the book.
-window.omabookAdvance = async (timeoutMs = 4000) => {
-  const before = view.lastLocation?.fraction ?? 0
-  const deadline = Date.now() + timeoutMs
-  try { await view.next() } catch (e) { return null }
-  while (Date.now() < deadline) {
-    await new Promise(r => setTimeout(r, 100))
-    const now = view.lastLocation?.fraction ?? 0
-    if (now !== before) return visibleText(view.lastLocation)
-  }
-  return null
-}
-
 // The contents as rows rather than a tree: the panel is a list, and nesting
 // only shows in it as an indent.
 const flattenToc = (items, depth = 0) => (items || []).flatMap(item => [
   { label: (item.label || '').trim() || 'Untitled', href: item.href || '', depth },
   ...flattenToc(item.subitems, depth + 1),
 ])
+
+// Whether the toolbar offers to explain. Off unless the app says otherwise.
+window.omabookSetAssist = (on) => { toolbar.classList.toggle('assisting', Boolean(on)); return true }
+
+const BLOCKS = 'p, div, li, h1, h2, h3, h4, h5, h6, br, blockquote, tr, dt, dd, pre, section'
+const sectionText = async (index) => {
+  const doc = await view.book.sections[index]?.createDocument?.()
+  const body = doc?.body ?? doc?.documentElement
+  if (!body) return ''
+  body.querySelectorAll('script, style').forEach(el => el.remove())
+  // textContent runs one paragraph into the next.
+  body.querySelectorAll(BLOCKS).forEach(el => el.after('\n'))
+  return body.textContent.replace(/[ \t\r]+/g, ' ').replace(/\s*\n\s*/g, '\n').trim()
+}
+
+// The chapter on screen: from the contents entry it falls under to the next
+// one that starts in a later section. A chapter can be split over several
+// files, and several entries can point into one.
+const currentChapter = async () => {
+  const at = view.lastLocation?.section?.current ?? currentIndex
+  const starts = []
+  for (const { label, href } of flattenToc(view.book.toc)) {
+    if (!href) continue
+    const index = (await view.book.resolveHref(href))?.index
+    if (Number.isInteger(index) && index >= 0) starts.push({ label, index })
+  }
+  let first = null
+  for (const start of starts)
+    // Of several entries in one file, the first is the chapter and the rest
+    // are its parts.
+    if (start.index <= at && (!first || start.index > first.index)) first = start
+  if (!first) return null
+  const count = view.book.sections.length
+  const next = Math.min(count, ...starts.filter(s => s.index > first.index).map(s => s.index))
+  return { ...first, next }
+}
+
+// Asynchronous, so the answer goes back over the bridge rather than out of
+// runJavaScript, which cannot wait for one.
+window.omabookSendChapter = () => {
+  (async () => {
+    const chapter = await currentChapter()
+    if (!chapter) { bridge.sendChapter('', '', '', 0, 0); return }
+    const key = `${chapter.index}-${chapter.next}`
+    // A PDF has one section to a page, and no text to give (see visibleText).
+    if (isPdf) { bridge.sendChapter(key, chapter.label, '', chapter.index + 1, chapter.next); return }
+    const parts = []
+    for (let i = chapter.index; i < chapter.next; i++) parts.push(await sectionText(i))
+    bridge.sendChapter(key, chapter.label, parts.join('\n\n').trim(), 0, 0)
+  })().catch(e => {
+    console.error('omabook: could not read the chapter', e)
+    bridge?.sendChapter('', '', '', 0, 0)
+  })
+  return true
+}
 
 const PAGE_COLORS = {
   light: { scheme: 'light', background: '#ffffff', text: '#1a1a1a' },

@@ -13,6 +13,7 @@ Item {
 
     property var library: null
     property var notes: null
+    property AiSettings ai
     property int bookId: -1
     property string filePath: ""
     /// Where to open. Empty means "wherever I left off"; set when a highlight
@@ -111,6 +112,87 @@ Item {
 
     property bool showingContents: false
 
+    // Anything the assistant could do here, given what is switched on.
+    readonly property var can: reader.ai ? reader.ai.can : ({})
+    readonly property bool canAssist: can.explain === true || can.summaries === true || can.ask_book === true
+                                      || can.highlights === true
+    property bool showingAssistant: false
+    onCanChanged: if (bridgeObject.connected) reader.applyAssist()
+
+    function applyAssist() {
+        view.runJavaScript("window.omabookSetAssist(" + (reader.can.explain === true) + ")")
+    }
+
+    AiReader { id: assistant; ai: reader.ai; book_id: reader.bookId }
+
+    AiHighlights {
+        id: highlighter
+        ai: reader.ai
+        book_id: reader.bookId
+        place: bridgeObject.section
+        onMarksChanged: reader.paintMarks()
+    }
+
+    ReadAloud {
+        id: aloud
+        ai: reader.ai
+        book_id: reader.bookId
+        onPlayFile: (path) => { if (reader.voiceReady()) voiceLoader.item.play(path) }
+        onSayText: (text) => { if (reader.voiceReady()) voiceLoader.item.say(text) }
+        onPauseWanted: (paused) => { if (voiceLoader.item) voiceLoader.item.pause(paused) }
+        onSilenceWanted: { pageTurn.stop(); if (voiceLoader.item) voiceLoader.item.silence() }
+        onPageWanted: {
+            pageTurn.from = bridgeObject.last_cfi
+            pageTurn.restart()
+            view.runJavaScript("window.omabookNext()")
+        }
+    }
+
+    // Loaded for reading aloud and not before: each of the two needs a package
+    // that a reader otherwise does without.
+    Loader {
+        id: voiceLoader
+        active: reader.can.read_aloud === true
+        source: aloud.source === "system" ? "SystemVoice.qml" : "VoicePlayer.qml"
+        onLoaded: item.speed = Qt.binding(() => aloud.speed)
+        Connections {
+            target: voiceLoader.item
+            function onFinished() { aloud.pieceFinished() }
+            function onFailed(message) { aloud.playerFailed(message) }
+        }
+    }
+
+    function voiceReady() {
+        if (voiceLoader.status === Loader.Ready) return true
+        aloud.playerFailed("Install " + (aloud.source === "system" ? "qt6-speech" : "qt6-multimedia") + " to read aloud.")
+        return false
+    }
+
+    // The page turns in its own time, and at the end of the book not at all.
+    Timer {
+        id: pageTurn
+        property string from: ""
+        interval: 4000
+        onTriggered: aloud.endOfBook()
+    }
+
+    // The model says the marks changed at every page turn, because the list
+    // beside the page did; the page only needs to hear of new ones.
+    property string paintedMarks: "[]"
+    function paintMarks() {
+        if (!bridgeObject.connected || highlighter.marks_json === reader.paintedMarks) return
+        reader.paintedMarks = highlighter.marks_json
+        view.runJavaScript("window.omabookSetMarks(" + JSON.stringify(reader.paintedMarks) + ")")
+    }
+
+    // "a" for the assistant.
+    Shortcut {
+        sequence: "A"
+        context: Qt.WindowShortcut
+        enabled: reader.keysFree && reader.canAssist
+        onActivated: reader.showingAssistant = !reader.showingAssistant
+    }
+
     function goTo(target) {
         view.runJavaScript("window.omabookGoTo(" + JSON.stringify(target) + ")")
     }
@@ -126,6 +208,7 @@ Item {
 
     /// No dialog or popup is up to claim the keyboard.
     readonly property bool keysFree: !noteDialog.opened && !appearancePopup.opened
+                                     && !assistPanel.typing
 
     Connections {
         target: Theme
@@ -147,10 +230,14 @@ Item {
     Shortcut {
         sequence: "Escape"
         context: Qt.WindowShortcut
-        enabled: reader.keysFree
-        // One step back at a time: the panel first, then the book.
+        enabled: reader.keysFree || assistPanel.typing
+        // One step back at a time: the panels first, then the book.
         onActivated: {
-            if (reader.showingContents) reader.showingContents = false
+            if (reader.showingAssistant) {
+                reader.showingAssistant = false
+                view.forceActiveFocus()
+            }
+            else if (reader.showingContents) reader.showingContents = false
             else reader.closeRequested()
         }
     }
@@ -195,17 +282,50 @@ Item {
 
         onNoteRequested: (cfi, quote, fraction) => noteDialog.show(cfi, quote, fraction)
 
+        onAssistRequested: (mode, text, surrounding) => {
+            reader.showingAssistant = true
+            assistant.explain(mode, text, surrounding, bridgeObject.chapter)
+        }
+        onChapterSent: (key, title, text, firstPage, lastPage) =>
+            assistant.summarizeChapter(key, title, text, firstPage, lastPage)
+
+        onMarkPicked: (id) => {
+            reader.showingAssistant = true
+            assistPanel.pickedMark = id
+        }
+        // Kept: it becomes a note like any other, and stops being the model's.
+        onMarkAnchored: (id, cfi, fraction) => {
+            var mark = highlighter.mark(id)
+            if (cfi === "" || !mark.quote || !reader.notes) {
+                assistPanel.markProblem = "That passage could not be found on the page."
+                return
+            }
+            if (reader.notes.saveAnnotation(reader.bookId, cfi, mark.quote, mark.note, fraction) <= 0) {
+                assistPanel.markProblem = "It could not be saved."
+                return
+            }
+            highlighter.drop(id)
+            reader.paintAnnotations()
+        }
+
         onRelocated: {
             // Persist position as the reader moves. Debounced so a fast page
             // flick does not mean a write per frame.
             saveTimer.restart()
             readingClock.touch()
+            // A resize says where the page is too, without having turned it.
+            if (pageTurn.running && bridgeObject.last_cfi !== pageTurn.from) {
+                pageTurn.stop()
+                aloud.nextPage(bridgeObject.pageText(), bridgeObject.pdf_page)
+            }
         }
 
         onConnectedChanged: {
             if (connected) reader.paintAnnotations()
             if (connected) readingClock.start(reader.bookId)
             if (connected) reader.applyAppearance()
+            if (connected) reader.applyAssist()
+            if (connected) reader.paintMarks()
             if (reader.probingHighlight && connected) highlightProbe.start()
             if (!reader.verifying || !connected) return
             verifyTimeout.stop()
@@ -431,6 +551,27 @@ Item {
                                                      : "an unnamed URL"))
             }
         }
+
+        AssistPanel {
+            id: assistPanel
+            Layout.preferredWidth: 340
+            Layout.fillHeight: true
+            visible: reader.showingAssistant && reader.canAssist
+            assistant: assistant
+            highlighter: highlighter
+            can: reader.can
+            onMarkOpened: (id) => view.runJavaScript("window.omabookGoToMark(" + id + ")")
+            onMarkKept: (id) => view.runJavaScript("window.omabookKeepMark(" + id + ")")
+            onCloseRequested: {
+                reader.showingAssistant = false
+                view.forceActiveFocus()
+            }
+            onPageRequested: assistant.summarizePage(bridgeObject.pageText(), bridgeObject.pdf_page,
+                                                     bridgeObject.chapter)
+            onChapterRequested: if (assistant.awaitChapter()) view.runJavaScript("window.omabookSendChapter()")
+            onAsked: (question, scope) => assistant.ask(question, scope, bridgeObject.pageText(),
+                                                        bridgeObject.pdf_page, bridgeObject.last_fraction)
+        }
         }
 
         // Progress bar and position, driven by the bridge.
@@ -465,8 +606,36 @@ Item {
                     onClicked: view.runJavaScript("window.omabookNext()")
                 }
 
+                FlatButton {
+                    visible: reader.can.read_aloud === true && !aloud.speaking
+                    text: "Read page"
+                    tooltip: "Read this page aloud"
+                    onClicked: aloud.start(bridgeObject.pageText(), bridgeObject.pdf_page, false)
+                }
+                FlatButton {
+                    visible: reader.can.read_aloud === true && !aloud.speaking
+                    text: "Read on"
+                    tooltip: "Read aloud from this page, turning the pages"
+                    onClicked: aloud.start(bridgeObject.pageText(), bridgeObject.pdf_page, true)
+                }
+                FlatButton { visible: aloud.speaking; text: "Stop"; onClicked: aloud.stop() }
+                FlatButton {
+                    visible: aloud.speaking
+                    text: aloud.paused ? "Resume" : "Pause"
+                    onClicked: aloud.togglePause()
+                }
+                FlatButton {
+                    visible: aloud.speaking
+                    text: aloud.speed + "×"
+                    tooltip: "Reading speed"
+                    onClicked: {
+                        var steps = [0.75, 1, 1.25, 1.5, 1.75, 2]
+                        aloud.speed = steps[(steps.indexOf(aloud.speed) + 1) % steps.length]
+                    }
+                }
+
                 Label {
-                    text: bridgeObject.chapter
+                    text: aloud.status !== "" ? aloud.status : bridgeObject.chapter
                     color: Theme.muted
                     elide: Text.ElideRight
                     Layout.fillWidth: true
@@ -512,6 +681,13 @@ Item {
                     font.pixelSize: 12
                     Layout.preferredWidth: 38
                     horizontalAlignment: Text.AlignRight
+                }
+
+                FlatButton {
+                    visible: reader.canAssist
+                    text: "Assistant"
+                    tooltip: "Summaries and questions (a)"
+                    onClicked: reader.showingAssistant = !reader.showingAssistant
                 }
 
                 FlatButton {

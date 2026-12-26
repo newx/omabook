@@ -5,8 +5,8 @@ Orientation for coding agents working in this repository. Humans want the
 obvious from the code.
 
 **What this is.** omabook is a book library and reader for Omarchy — EPUB, PDF
-and MOBI, with reading aloud and local AI. It is plain C++17 and Qt 6, built
-the same way as [omawrite](https://github.com/omacom-io/omawrite), the Omarchy
+and MOBI, with reading aloud and optional AI on the reader's own
+key. It is plain C++17 and Qt 6, built the same way as [omawrite](https://github.com/omacom-io/omawrite), the Omarchy
 Markdown editor. [SPEC.md](SPEC.md) is the reference for intent and
 [TODO.md](TODO.md) tracks what is left.
 
@@ -241,7 +241,7 @@ produces a runtime warning and a **silently dropped signal** — the nastiest bu
 class in this codebase.
 
 **1. Long, stateful, cancellable work: a worker `QObject` moved to a `QThread`.**
-The import pipeline is this, and on this branch it is the only thing that is.
+The import pipeline is this, and it is the only thing that is.
 The worker owns its own database connection, runs the chain linearly, and
 reports through signals:
 
@@ -517,12 +517,16 @@ crash surfaced months later.
 
 ## The network, and services
 
-Out of the box this branch talks to nothing: no model, no speech backend, no
-telemetry, and the app behaves identically with the cable out. The exceptions
-are each switched on by the user in Settings, act only when asked, and are
+Out of the box the app talks to nothing: no model, no telemetry, and it behaves
+identically with the cable out. The exceptions are each switched on by the user
+in Settings, act only when asked, and are
 listed here:
 
 - **Online book details** (`src/core/online`, `OnlineMetadata`): SPEC §5.14.
+- **AI** (`src/core/ai`, `AiSettings`): one switch, then one per feature, on the
+  reader's own key, except `read_aloud`, whose voice can be local. Only `highlights` sends without being asked each time, and it
+  is off until chosen. Every feature asks `AiSettings::allows()` before it sends
+  anything. A new one is an entry in `AiFeatures::all()`. SPEC §5.5.
 - **Reading devices** (`src/core/serve`, `DeviceServer`): listens rather than
   calls out, and only while the window is open. SPEC §5.18.
 
@@ -530,7 +534,7 @@ listed here:
 rather than by hiding a button, and a sentence in Settings saying what is sent.
 Parsing and URL building go in core as pure functions; the front end makes the
 request. Base addresses are overridable by environment
-(`OMABOOK_OPENLIBRARY_URL`, `OMABOOK_COVERS_URL`, `OMABOOK_GOOGLE_BOOKS_URL`) so
+(`OMABOOK_OPENROUTER_URL`, `OMABOOK_OPENLIBRARY_URL`, `OMABOOK_COVERS_URL`, `OMABOOK_GOOGLE_BOOKS_URL`) so
 that nothing has to be tested against somebody else's server. Keys go through
 `KeyStore`, never the settings table.
 

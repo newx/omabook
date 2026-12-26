@@ -19,6 +19,16 @@ ApplicationWindow {
     NotesModel { id: notesModel }
     ReadingStatsModel { id: readingStats }
     WishlistModel { id: wishlistModel }
+    AiSettings {
+        id: aiSettings
+        // The page went with the switch.
+        onChanged: if (window.showingAsk && !can.ask_library) sidebarView.pick("all")
+    }
+    AiLibrary {
+        id: librarian
+        ai: aiSettings
+        onLibraryChanged: sidebarData.reload()
+    }
     DeviceServer {
         id: deviceServer
         onProgressMoved: { library.reload(); sidebarData.reload(); window.refreshDetails() }
@@ -33,6 +43,7 @@ ApplicationWindow {
     BookDetailsModel {
         id: bookDetails
         onLibraryChanged: { library.reload(); sidebarData.reload() }
+        onChanged: librarian.showBook(book_id)
     }
 
     // Which view the content area shows. Some sidebar rows are destinations
@@ -41,9 +52,10 @@ ApplicationWindow {
     property bool showingSettings: sidebarView.current === "settings"
     property bool showingHome: sidebarView.current === "home"
     property bool showingWishlist: sidebarView.current === "wishlist"
+    property bool showingAsk: sidebarView.current === "ask"
     /// The grid, as against one of the pages that take its place.
     readonly property bool showingBooks: !showingNotes && !showingSettings && !showingHome
-                                         && !showingWishlist && !showingDetails
+                                         && !showingWishlist && !showingAsk && !showingDetails
     /// The grid the keyboard moves in: Home has one of its own.
     readonly property var bookGrid: showingHome && homeLoader.item ? homeLoader.item.grid : grid
     /// A book's own page, over whichever list it was opened from.
@@ -699,6 +711,7 @@ ApplicationWindow {
             busy: library.busy
             noteCount: notesModel.count
             wishCount: wishlistModel.count_wanted
+            canAsk: aiSettings.can.ask_library === true
             onNewShelfRequested: shelfDialog.show(0)
             onEditRequested: (filter, name) => {
                 if (filter.startsWith("shelf:")) {
@@ -729,7 +742,7 @@ ApplicationWindow {
                 window.showingDetails = false
                 // Neither of these is a list, so a search needs one to show in.
                 if (window.showingNotes || window.showingSettings || window.showingHome
-                    || window.showingWishlist) sidebarView.current = "all"
+                    || window.showingWishlist || window.showingAsk) sidebarView.current = "all"
                 library.setSearchAndReload(query)
             }
             onImportRequested: folderDialog.open()
@@ -946,6 +959,13 @@ ApplicationWindow {
                 onBookPicked: (bookId) => window.openDetails(bookId)
             }
 
+            AskView {
+                anchors.fill: parent
+                visible: window.showingAsk && !window.showingDetails
+                librarian: librarian
+                onBookPicked: (bookId) => window.openDetails(bookId)
+            }
+
             NotesView {
                 anchors.fill: parent
                 visible: window.showingNotes && !window.showingDetails
@@ -959,6 +979,9 @@ ApplicationWindow {
                 visible: window.showingDetails
                 details: bookDetails
                 online: online
+                ai: aiSettings
+                librarian: librarian
+                onBookPicked: (bookId) => window.openDetails(bookId)
                 onCloseRequested: window.closeDetails()
                 onReadRequested: (bookId) => readerLoader.open(bookId)
                 onFavoriteToggled: (bookId) => window.toggleFavoriteAndRefreshSidebar(bookId)
@@ -974,7 +997,7 @@ ApplicationWindow {
                 active: window.showingSettings && !window.showingDetails
                 visible: active
                 source: "SettingsView.qml"
-                onLoaded: { item.library = library; item.online = online; item.devices = deviceServer }
+                onLoaded: { item.library = library; item.online = online; item.devices = deviceServer; item.ai = aiSettings }
             }
         }
     }
@@ -1087,6 +1110,7 @@ ApplicationWindow {
         onLoaded: {
             item.library = library
             item.notes = notesModel
+            item.ai = aiSettings
             item.bookId = readerLoader.bookId
             item.startCfi = readerLoader.startCfi
             item.closeRequested.connect(readerLoader.close)

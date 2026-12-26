@@ -3,16 +3,9 @@
 A personal book library and reader, in the spirit of Apple Books, built as a
 native Omarchy app in the idiom of `omawrite` and `omacalc`.
 
-**Status:** the specification for this branch, with the AI and speech features
-removed.
-**Branch:** `main`. The full application, with the assistant and reading
-aloud, is `main-with-ai-features`.
+**Status:** the specification for the whole application, AI included.
 **Date:** 2026-08-27
 **Location:** `~/Projects/omabook`
-
-Sections §5.4 to §5.8, §6.2 and §7.4 describe features this branch removes.
-They are kept as stubs rather than deleted so the numbering — which code
-comments cite as `SPEC §x` — still means the same thing on both branches.
 
 Section numbers are load-bearing: code comments cite them as `SPEC §x`, so a
 section is renumbered only when its `SPEC §x` citations are updated with it.
@@ -32,8 +25,7 @@ left running.
 - Tracks reading progress and completion, and keeps an ordered reading queue.
 - Holds highlights and notes, anchored to the passage they came from.
 
-Single user, single machine, and **no network unless asked for** (§5.14) — no model, no speech
-service, no metadata lookup. A headless `omabook serve` mode for reading on a
+Single user, single machine, and **no network unless asked for** (§5.5, §5.14). A headless `omabook serve` mode for reading on a
 tablet or phone is deliberately deferred (§6.3).
 
 ---
@@ -146,8 +138,8 @@ system. The reader assets are **not** embedded — see §5.3.
 ### 2.6 Hardware
 
 Developed on an eight-core desktop with integrated graphics and no discrete
-GPU. That mattered when there was inference to run; it does not now. Nothing on
-this branch is compute-bound, and the heaviest thing an import does is render a
+GPU. That mattered when there was inference to run; it does not now. Nothing
+here is compute-bound, and the heaviest thing an import does is render a
 PDF cover.
 
 ---
@@ -221,17 +213,18 @@ must keep opening as the schema moves, and that is a test.
 004_embeddings.sql       chunk_embeddings, book_embeddings (BLOB vectors),
                          books.chunked_at
 005_chunk_search.sql     chunks_fts FTS5 over book_chunks + sync triggers
-006_drop_ai.sql          THIS BRANCH. Drops chunks_fts and its triggers,
+006_drop_ai.sql          Drops chunks_fts and its triggers,
                          chunk_embeddings, book_embeddings, book_chunks,
                          summaries, and books.chunked_at / embedded_at /
                          auto_tagged_at
+...
+011_ai.sql               The tables of §5.6 to §5.8, anew
 ```
 
 **006 is one-way, and that is the point.** A library opened here loses its
-embeddings; re-indexing on `main-with-ai-features` costs roughly two minutes a
-book. Everything a reader actually writes — position, highlights, notes, the
-queue, favourites — is untouched, so a book read on either branch reads fine on
-the other. `metadata_fetched_at` stays: online metadata lookup is not an AI
+embeddings, and 011 starts them again from nothing. Everything a reader actually
+writes — position, highlights, notes, the queue, favourites — is untouched.
+`metadata_fetched_at` stays: online metadata lookup is not an AI
 feature and is still on the roadmap.
 
 **The runner vacuums after applying anything.** `DROP TABLE` frees pages inside
@@ -255,10 +248,9 @@ Points that are easy to lose and must not be:
 
 ### 4.1 On vector-search scale
 
-**Removed with §5.7 and §5.8.** For the record, the design was brute-force
-cosine over `f32` blobs rather than an ANN index, on the grounds that a personal
-library is a few hundred thousand chunks at most and an index would be
-optimising a millisecond. It stands on `main-with-ai-features`.
+Brute force over `f32` blobs scaled to length one, rather than an ANN index: a
+question looks at one book's passages, or one vector per book, and an index would be
+optimising a millisecond.
 
 ---
 
@@ -420,53 +412,114 @@ which inherits nothing from the page, before importing the real worker. Both
 live outside the vendored tree so a `git pull` of foliate-js cannot undo them.
 Delete both once the engine ships the methods.
 
-### 5.4 TTS with autoplay
+### 5.4 Reading aloud
 
-**Removed on this branch.** It lives on `main-with-ai-features`, unchanged and
-working; the section number is kept so that the `SPEC §x` references in code
-and in the other branch's history still resolve.
+`ReadAloud` runs the loop: the page is cut into pieces, one is played while the next is
+made, and at the end the page is turned, until the book ends. *Read page* stops after one.
 
-For the record, what went: the page-by-page read-aloud loop with automatic page
-turns, its measured chunk sizes, the generation counter that stopped an
-abandoned session's audio resurfacing, and the Kokoro and `qt6-speech` backends
-behind them. `qt6-multimedia`, `qt6-multimedia-ffmpeg` and `qt6-speech` left the
-dependency list with it.
+**Three voices.** A model at the provider, a Kokoro server on this machine
+(`KOKORO_URL`, port 8880 unless set), and the desktop's own. The first two speak the same
+`/audio/speech` and differ only in address, so they share all of the code; the usual
+model at the provider is that same Kokoro. The last two need no key and send nothing out,
+which makes this the one AI feature that works without a key.
 
-### 5.5 What AI work may run unattended
+- **The first piece is short** (220 characters, then 600), because nothing is heard until
+  it is made. These were measured; see `chunker.h`.
+- Speech is kept in the cache by model, voice and text, up to 200 MB, so a page read
+  twice is paid for once. Speed is applied by the player and does not change the file.
+- The end of the book is a page that does not turn within four seconds. Up to eight
+  blank pages in a row are turned past; more than that is a scan.
+- The page of a PDF has no text to give, so `pdftotext` reads it (§7.2).
+- `VoicePlayer.qml` and `SystemVoice.qml` are loaded only when used. `qt6-multimedia`
+  and `qt6-speech` are optional packages, and the reader names the one that is missing.
 
-**Removed on this branch.** It lives on `main-with-ai-features`, unchanged and
-working; the section number is kept so that the `SPEC §x` references in code
-and in the other branch's history still resolve.
+### 5.5 The AI switches, and whose key it is
 
-The rule it enforced — *background work never uses a remote provider* — has no
-subject here: nothing runs in the background and nothing is remote. It is worth
-knowing it existed, because it is the reason the AC-power detection in
-`core/ai/power.cpp` existed too, and why both are gone rather than one.
+**One switch for all of it, off by default, and one for each feature under it.**
+`AiFeatures` (`src/core/ai/features.h`) is the list and the only place the question
+is answered. Features ask `AiSettings::allows()` in C++ before anything is sent; the
+button that is not there is a courtesy. Turning the top switch off keeps the choices
+below it.
 
-### 5.6 Page summarization
+**The reader brings their own key**, kept in `keys.json` with the others (§5.14),
+never in the database. Providers are a list (`AiProviders`) with one entry,
+OpenRouter, which carries most models there are, for text and for embeddings. Any
+other that speaks `/chat/completions` and `/embeddings` is one more entry. An earlier
+version ran on Ollama, with Anthropic beside it; both went when the key
+became the reader's own.
 
-**Removed on this branch.** It lives on `main-with-ai-features`, unchanged and
-working; the section number is kept so that the `SPEC §x` references in code
-and in the other branch's history still resolve.
+**The rule about money:** a feature that waits to be asked is on once AI is; one that
+sends anything by itself starts off, and says so beside its switch. This replaces the
+older rule that background work never uses a remote provider, which made sense when
+there was a local one.
+
+Settings shows what the chosen models cost, from the provider's public list. Text
+sent to a model is private reading: who may keep it is settled in the OpenRouter
+account, and Settings says that too. Answers are shown as plain text, never as
+Markdown, because an image in Markdown is a request to somebody's server.
+
+### 5.6 Summaries and explanations
+
+In the assistant panel beside the page (`a`), through `AiReader`:
+
+- **The page**, from the text on screen, or `pdftotext` for a PDF page.
+- **The chapter**: from the contents entry the page falls under to the next one that
+  starts in a later section. The page script works that out and hands over the text,
+  or for a PDF the range of pages. Kept in `chapter_summaries`, because it is the dear
+  one, with a button to do it again.
+- **A selection**: explained, put in context, or defined, from the toolbar that also
+  highlights. Sends up to 2,000 characters of selection and 3,000 around it.
 
 ### 5.7 Q&A about the book
 
-**Removed on this branch.** It lives on `main-with-ai-features`, unchanged and
-working; the section number is kept so that the `SPEC §x` references in code
-and in the other branch's history still resolve.
+The first question cuts the book into passages (`book_chunks`, about 1,200 characters,
+at paragraphs) and embeds them, once, in batches; a stopped run carries on where it
+was. Each question is embedded and matched by likeness and by words (`chunks_fts`),
+and the best eight passages go to the model in reading order. If embedding fails, words
+alone still find passages.
 
-The `book_chunks` table and its `ordinal` column existed to make the `so_far`
-scope spoiler-free. Migration 006 drops them (§4).
+**"What I've read" is the default scope and has to stay free of spoilers.** It is a
+bound on `ordinal`, worked out from the reading position and erring early, and the
+prompt repeats it. Vectors belong to a model; choosing another embeds again.
 
-### 5.8 Q&A about the library
+### 5.8 The library: similar books, questions, filing
 
-**Removed on this branch.** It lives on `main-with-ai-features`, unchanged and
-working; the section number is kept so that the `SPEC §x` references in code
-and in the other branch's history still resolve.
+`AiLibrary`, with the thinking in `Librarian` and the vectors in `BookVectors`.
 
-`book_embeddings` and the brute-force cosine over it went with this. Library
-search is unaffected: it was always FTS5 and filters, and semantic ranking in
-the search box was never built (§5.1).
+**One vector per book**, over title, authors, category, tags and the start of the
+description, with a hash of that text so that an edited book is embedded again.
+Nothing is embedded without a button: *Compare books* on a book's page, or the first
+question to the library.
+
+- **Similar books**: the nearest eight. Until the books are compared, those sharing
+  tags or the category, and the page says which of the two it is showing.
+- **Ask your library**: a question makes a poor search, so the model first turns it
+  into phrases and titles to look for. Each is searched by meaning and by words, the
+  lists are fused by rank, and the model picks from at most sixty numbered candidates,
+  with a reason for each. Only numbers that were offered count, so it cannot name a
+  book that is not here. If a step fails the next still runs: at worst the closest
+  matches are shown, and it says so. The result can be kept as a shelf (§5.15).
+- **Suggest category and tags**: offered as buttons on the book's page and never
+  applied by itself. Names already in use win over new spellings of them.
+
+### 5.8a Highlights by AI
+
+`AiHighlights`, with `Highlighter` and `AiMarkStore` in core. The model reads ahead of
+the reader and marks the few passages worth noticing, each with a short note.
+
+- **It sends by itself**, the only feature that does, so it starts switched off. By
+  itself it reads the chapter on screen and the next one with any text, three seconds
+  after a page settles. The rest of the book is a button. A part is recorded as read
+  even when nothing in it was marked, so none is paid for twice.
+- After a failure, or *Stop*, it waits to be asked again.
+- A part is one section of an EPUB or twenty pages of a PDF, sent in pieces of 12,000
+  characters cut at sentence ends, with at most one mark per 6,000 characters asked for.
+- **A quote that is not in the text is thrown away.** Comparison is on letters and
+  digits, since spacing, hyphens and quotation marks are where extractions differ, and
+  what is stored is the book's own wording. The page finds it again the same way.
+- Marks live in `ai_highlights`, apart from `notes`, in a colour of their own.
+  *Keep* copies one into the reader's notes. The list beside the page stops at the
+  place on screen, because the marks ahead tell what is coming.
 
 ### 5.9 Progress and completion
 
@@ -649,10 +702,7 @@ login.
 
 ### 6.2 Local AI services
 
-**Removed on this branch.** There are no services, local or otherwise: no
-Ollama, no Kokoro container, no `compose.yml`. Nothing this application does
-requires anything else to be running, which was the direction §6.1 was already
-pointing.
+**None are needed.** The models are the provider's (§5.5), and Ollama is gone.
 
 ### 6.3 The deferred `omabook serve` mode
 
@@ -665,7 +715,7 @@ server.
 
 There is no thread pool. Background work is three patterns and no more, set out
 in CLAUDE.md: a worker
-`QObject` moved to a `QThread` for the import pipeline, which on this branch is
+`QObject` moved to a `QThread` for the import pipeline, which is
 the only long-running work there is; and `QtConcurrent::run` with a
 `QFutureWatcher` for one-shot computation. The only channel between threads is a
 queued signal-slot connection.
@@ -703,7 +753,7 @@ library: readable books scored word-like ≥0.68 and symbol ratio ≤0.016; the 
 broken book — a PDF whose text is an unmapped symbol font — scored 0.29 and 0.19.
 Length alone did not catch it.
 
-On this branch the verdict has no feature to gate, so it becomes a visible
+The verdict has no feature to gate, so it becomes a visible
 library attribute instead: `poor` and `none` show a small badge on the book's
 cover in the grid, `good` and unknown show nothing. That is worth more here than
 it was before — a scanned PDF is now something you can see is a scan rather than
@@ -716,8 +766,8 @@ The `readerReady()` handshake is not negotiable (§5.3).
 
 ### 7.4 Local LLM disappointment
 
-**Not a risk on this branch** — there is no model. Retained as a number so §7.5
-keeps its own.
+Gone with the local model. What replaces it is a model the reader picks and pays
+for; every answer that has to be parsed is parsed leniently and checked (§5.5).
 
 ### 7.5 Distribution reality
 
@@ -758,7 +808,7 @@ signal-slot boundary is undefined.
 
 ## 9. Scope
 
-**This branch is the full product minus everything in §5.4 to §5.8**:
+**This is the full product:**
 import through metadata and offline classification; library browse, filter,
 search, categories and tags; the reader for EPUB, PDF and converted MOBI;
 progress, completion and the reading queue; highlights and notes.
@@ -771,9 +821,5 @@ and the AUR; backup layer 1; and a handler for the bare file path that
 **Deferred, deliberately:** `omabook backup` layer 2; `omabook serve` and the
 PWA; audiobooks; OCR.
 
-**Not coming back here.** The assistant, summaries, question answering, reading
-aloud and everything that talks to a model or a speech service live on
-`main-with-ai-features`. This branch is not a build flag or a runtime toggle —
-the code is gone, the dependencies are gone, and migration 006 has dropped the
-tables. A feature here that wants a network request has to be opt-in, act only when
-asked, and say what it sends (§5.14 is the model).
+A feature that wants a network request has to be opt-in, act only when asked, and
+say what it sends (§5.14 is the model). The AI ones share one switch (§5.5).
