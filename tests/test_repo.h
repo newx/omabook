@@ -9,6 +9,7 @@
 
 #include "core/db/database.h"
 #include "core/models/book.h"
+#include "core/models/readerappearance.h"
 #include "core/repo/bookrepository.h"
 #include "core/repo/noterepository.h"
 #include "core/repo/settingsrepository.h"
@@ -36,6 +37,47 @@ class RepoTest : public QObject {
 
 private slots:
     void initTestCase() { QStandardPaths::setTestModeEnabled(true); }
+
+    // --- ReaderAppearance ------------------------------------------------
+
+    void readerAppearanceSurvivesTheRoundTrip() {
+        auto db = Database::openForTest();
+        QCOMPARE(ReaderAppearance::load(db->connection()), ReaderAppearance());
+
+        ReaderAppearance chosen;
+        chosen.fontSize = 130;
+        chosen.lineSpacing = 1.9;
+        chosen.textWidth = 880;
+        chosen.justify = true;
+        chosen.font = QStringLiteral("serif");
+        chosen.page = QStringLiteral("sepia");
+        chosen.save(db->connection());
+        QCOMPARE(ReaderAppearance::load(db->connection()), chosen);
+    }
+
+    void anEmptySettingIsStoredRatherThanRefused() {
+        auto db = Database::openForTest();
+        SettingsRepository settings(db->connection());
+        QVERIFY(settings.set(QStringLiteral("k"), QStringLiteral("x")).isOk());
+        QVERIFY(settings.set(QStringLiteral("k"), QString()).isOk());
+        QCOMPARE(settings.getOr(QStringLiteral("k"), QStringLiteral("default")), QString());
+    }
+
+    void readerAppearanceRefusesNonsense() {
+        ReaderAppearance wild;
+        wild.fontSize = 9000;
+        wild.lineSpacing = 0;
+        wild.textWidth = -4;
+        wild.font = QStringLiteral("Comic Sans");
+        wild.page = QStringLiteral("plaid");
+
+        const ReaderAppearance tame = ReaderAppearance::clamped(wild);
+        QCOMPARE(tame.fontSize, 250);
+        QCOMPARE(tame.lineSpacing, 1.6);
+        QCOMPARE(tame.textWidth, 400);
+        QCOMPARE(tame.font, QString());
+        QCOMPARE(tame.page, QStringLiteral("auto"));
+    }
 
     // --- BookRepository: insert / find ----------------------------------
 

@@ -12,6 +12,7 @@
 #include "bridge/librarymodel.h"
 #include "bridge/notesmodel.h"
 #include "bridge/readerbridge.h"
+#include "bridge/readersettings.h"
 #include "bridge/sidebarmodel.h"
 #include "bridge/thememodel.h"
 
@@ -65,6 +66,7 @@ int main(int argc, char *argv[]) {
     qmlRegisterType<SidebarModel>(QML_URI, 1, 0, "SidebarModel");
     qmlRegisterType<NotesModel>(QML_URI, 1, 0, "NotesModel");
     qmlRegisterType<ReaderBridge>(QML_URI, 1, 0, "ReaderBridge");
+    qmlRegisterType<ReaderSettings>(QML_URI, 1, 0, "ReaderSettings");
 
     // A pragma Singleton is not resolved by the implicit directory import the
     // way an ordinary sibling component is; without this it reads as

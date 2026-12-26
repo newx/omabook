@@ -12,6 +12,25 @@ void ReaderBridge::pageChanged(const QString &cfi, double fraction, const QStrin
     emit relocated();
 }
 
+void ReaderBridge::bookOpened(const QString &tocJson, bool fixedLayout) {
+    if (m_tocJson != tocJson) {
+        m_tocJson = tocJson;
+        emit tocJsonChanged();
+    }
+    if (m_fixedLayout != fixedLayout) {
+        m_fixedLayout = fixedLayout;
+        emit fixedLayoutChanged();
+    }
+}
+
+void ReaderBridge::sectionChanged(const QString &href) {
+    if (m_tocHref == href)
+        return;
+
+    m_tocHref = href;
+    emit tocHrefChanged();
+}
+
 void ReaderBridge::readerReady() {
     qInfo("reader page is ready");
     setError(QString());

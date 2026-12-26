@@ -1,2 +1,4 @@
-HEADERS += $$PWD/book.h
-SOURCES += $$PWD/book.cpp
+HEADERS += $$PWD/book.h \
+    $$PWD/readerappearance.h
+SOURCES += $$PWD/book.cpp \
+    $$PWD/readerappearance.cpp

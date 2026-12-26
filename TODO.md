@@ -394,8 +394,8 @@ In rough order of value.
 - [ ] **Honour `omarchy display text size` / `text-scaling-factor` live** (§3.5).
       omawrite's `systemtheme.cpp` does exactly this and ports nearly verbatim —
       the cheapest remaining integration win
-- [ ] Reader appearance settings: font size, theme, margins
-      (`omabookSetAppearance` exists in the page; there is no UI)
+- [x] Reader appearance settings: text size, line spacing and width, typeface,
+      page colour, alignment. Table of contents panel
 - [ ] `FetchMetadata` — Open Library then Google Books, raw payloads kept in
       `books.metadata`. Also what would supply covers for the books whose files
       contain no image
