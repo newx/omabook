@@ -28,7 +28,9 @@ Result<void> SettingsRepository::set(const QString &key, const QString &value) {
                                        "ON CONFLICT(key) DO UPDATE SET value = excluded.value")))
         return Error::db(query.lastError().text());
     query.bindValue(QStringLiteral(":key"), key);
-    query.bindValue(QStringLiteral(":value"), value);
+    // A null QString binds as SQL NULL, which the column refuses; "" is a
+    // perfectly good setting.
+    query.bindValue(QStringLiteral(":value"), value.isNull() ? QStringLiteral("") : value);
     if (!query.exec())
         return Error::db(query.lastError().text());
     return VoidResult::ok();

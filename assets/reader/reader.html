@@ -408,7 +408,9 @@ view.addEventListener('relocate', (e) => {
   schedulePaint()
   const d = e.detail || {}
   const cfi = d.cfi || ''
-  const fraction = typeof d.fraction === 'number' ? d.fraction : 0
+  // NaN is a number, and it crosses the channel as null, which C++ rejects --
+  // dropping the whole relocate. The first one after opening can carry it.
+  const fraction = Number.isFinite(d.fraction) ? d.fraction : 0
   const label = d.tocItem?.label || ''
   // Fixed-layout PDFs render to canvas and expose no text ranges, so the page
   // number is what lets C++ extract the text with pdftotext instead. One
@@ -417,7 +419,10 @@ view.addEventListener('relocate', (e) => {
   // 1000 against 1500 units per location), so it drifts further from the page
   // the deeper into the book you are — page 69 asked pdftotext for page 45.
   const page = view.isFixedLayout ? Number(d.section?.current ?? 0) + 1 : 0
-  if (bridge) bridge.pageChanged(cfi, fraction, visibleText(d), label, page)
+  if (bridge) {
+    bridge.pageChanged(cfi, fraction, visibleText(d), label, page)
+    bridge.sectionChanged(d.tocItem?.href || '')
+  }
 })
 
 // Everything C++ may call is defined BEFORE readerReady() fires. The
@@ -447,16 +452,50 @@ window.omabookAdvance = async (timeoutMs = 4000) => {
   return null
 }
 
+// The contents as rows rather than a tree: the panel is a list, and nesting
+// only shows in it as an indent.
+const flattenToc = (items, depth = 0) => (items || []).flatMap(item => [
+  { label: (item.label || '').trim() || 'Untitled', href: item.href || '', depth },
+  ...flattenToc(item.subitems, depth + 1),
+])
+
+const PAGE_COLORS = {
+  light: { scheme: 'light', background: '#ffffff', text: '#1a1a1a' },
+  sepia: { scheme: 'light', background: '#f4ecd8', text: '#3b2f20' },
+  dark: { scheme: 'dark', background: '#121212', text: '#d8d8d8' },
+}
+const FONTS = { serif: 'serif', sans: 'sans-serif' }
+
 window.omabookSetAppearance = (opts) => {
   // The chrome around the book has to move with it. `:root` above declares
   // `color-scheme: light dark`, which follows the browser's own idea of the
   // system, so an explicit choice in the app would otherwise leave the page
   // dark around a light book.
-  document.documentElement.style.colorScheme = opts.dark ? 'dark' : 'light'
+  const page = PAGE_COLORS[opts.page]
+  const scheme = page ? page.scheme : (opts.dark ? 'dark' : 'light')
+  document.documentElement.style.colorScheme = scheme
+  document.documentElement.style.background = page ? page.background : ''
+  document.body.style.background = page ? page.background : ''
 
+  // Set before the styles, so the book is laid out once rather than twice.
+  if (opts.textWidth)
+    view?.renderer?.setAttribute?.('max-inline-size', `${opts.textWidth}px`)
+
+  const lineSpacing = opts.lineSpacing || 1.6
+  const font = FONTS[opts.font]
+  // Size on the root, so a book sized in rem follows it as well as one in em.
   view?.renderer?.setStyles?.(`
-    html { color-scheme: ${opts.dark ? 'dark' : 'light'}; }
-    body { font-size: ${opts.fontSize || 100}%; line-height: 1.6; }
+    html { color-scheme: ${scheme}; font-size: ${opts.fontSize || 100}% !important; }
+    body { line-height: ${lineSpacing}; }
+    p, li, blockquote, dd {
+      line-height: ${lineSpacing};
+      ${opts.justify ? 'text-align: justify; hyphens: auto;' : ''}
+    }
+    ${font ? `body, body *:not(pre, pre *, code, kbd, samp, math, math *, svg *) {
+      font-family: ${font} !important;
+    }` : ''}
+    ${page ? `html, body { background: ${page.background} !important; color: ${page.text} !important; }
+    body *:not(a, a *, svg *, mark) { color: inherit !important; background-color: transparent !important; }` : ''}
   `)
   return true
 }
@@ -508,7 +547,10 @@ const openBook = async () => {
 
     await view.init({ lastLocation: startCfi, showTextStart: !startCfi })
     message('')
-    if (bridge) bridge.readerReady()
+    if (bridge) {
+      bridge.bookOpened(JSON.stringify(flattenToc(book.toc)), Boolean(view.isFixedLayout))
+      bridge.readerReady()
+    }
   } catch (e) {
     console.error('omabook: open failed', e)
     message('Could not open this book.\n\n' + (e?.message || e))

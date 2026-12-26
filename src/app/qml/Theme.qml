@@ -48,7 +48,7 @@ QtObject {
     // Must differ visibly from `surface`; nudged toward `text` rather than
     // toward black or white, so hover reads the same direction the theme
     // already leans.
-    readonly property color surfaceHover: dark ? Qt.lighter(surface, 200) : Qt.darker(surface, 110)
+    readonly property color surfaceHover: dark ? Qt.lighter(surface, 2.0) : Qt.darker(surface, 1.1)
 
 
     /// Cover height as a share of card width. Roughly the proportions of a

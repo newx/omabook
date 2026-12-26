@@ -85,8 +85,39 @@ Item {
     // does not exist and the call is silently dropped.
     function applyAppearance() {
         view.runJavaScript("window.omabookSetAppearance("
-                           + JSON.stringify({ dark: Theme.dark }) + ")")
+                           + JSON.stringify({
+                               dark: Theme.dark,
+                               fontSize: readerSettings.font_size,
+                               lineSpacing: readerSettings.line_spacing,
+                               textWidth: readerSettings.text_width,
+                               justify: readerSettings.justify,
+                               font: readerSettings.font,
+                               page: readerSettings.page
+                           }) + ")")
     }
+
+    ReaderSettings {
+        id: readerSettings
+        onChanged: if (bridgeObject.connected) reader.applyAppearance()
+    }
+
+    property bool showingContents: false
+
+    function goTo(target) {
+        view.runJavaScript("window.omabookGoTo(" + JSON.stringify(target) + ")")
+    }
+
+    // "t" for the table of contents. A plain letter is safe here: the only
+    // place to type in the reader is a dialog, and those are guarded.
+    Shortcut {
+        sequence: "T"
+        context: Qt.WindowShortcut
+        enabled: reader.keysFree
+        onActivated: reader.showingContents = !reader.showingContents
+    }
+
+    /// No dialog or popup is up to claim the keyboard.
+    readonly property bool keysFree: !noteDialog.opened && !appearancePopup.opened
 
     Connections {
         target: Theme
@@ -108,8 +139,12 @@ Item {
     Shortcut {
         sequence: "Escape"
         context: Qt.WindowShortcut
-        enabled: !noteDialog.opened
-        onActivated: reader.closeRequested()
+        enabled: reader.keysFree
+        // One step back at a time: the panel first, then the book.
+        onActivated: {
+            if (reader.showingContents) reader.showingContents = false
+            else reader.closeRequested()
+        }
     }
 
     NoteDialog {
@@ -246,6 +281,8 @@ Item {
             console.log("VERIFY cfi:", bridgeObject.last_cfi)
             console.log("VERIFY fraction:", bridgeObject.last_fraction.toFixed(4))
             console.log("VERIFY chapter:", bridgeObject.chapter)
+            console.log("VERIFY contents:", JSON.parse(bridgeObject.toc_json).length,
+                        "entries, at", bridgeObject.toc_href, "| fixed:", bridgeObject.fixed_layout)
             console.log("VERIFY textChars:", text.length)
             console.log("VERIFY textHead:", text.substring(0, 110).replace(/\s+/g, " "))
             Qt.exit(0)
@@ -266,6 +303,23 @@ Item {
     ColumnLayout {
         anchors.fill: parent
         spacing: 0
+
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            spacing: 0
+
+        ContentsPanel {
+            Layout.preferredWidth: 280
+            Layout.fillHeight: true
+            visible: reader.showingContents
+            entriesJson: bridgeObject.toc_json
+            currentHref: bridgeObject.toc_href
+            onPicked: (href) => {
+                reader.goTo(href)
+                view.forceActiveFocus()
+            }
+        }
 
         WebEngineView {
             id: view
@@ -367,6 +421,7 @@ Item {
                                                      : "an unnamed URL"))
             }
         }
+        }
 
         // Progress bar and position, driven by the bridge.
         Rectangle {
@@ -379,6 +434,12 @@ Item {
                 anchors.leftMargin: Theme.pad
                 anchors.rightMargin: Theme.pad
                 spacing: Theme.gap
+
+                FlatButton {
+                    text: "Contents"
+                    tooltip: "Table of contents (t)"
+                    onClicked: reader.showingContents = !reader.showingContents
+                }
 
                 Button {
                     text: "‹"
@@ -441,6 +502,24 @@ Item {
                     font.pixelSize: 12
                     Layout.preferredWidth: 38
                     horizontalAlignment: Text.AlignRight
+                }
+
+                FlatButton {
+                    id: appearanceButton
+                    text: "Aa"
+                    tooltip: "Text size, spacing and page colour"
+                    onClicked: appearancePopup.opened ? appearancePopup.close() : appearancePopup.open()
+
+                    AppearancePopup {
+                        id: appearancePopup
+                        settings: readerSettings
+                        fixedLayout: bridgeObject.fixed_layout
+                        x: appearanceButton.width - width
+                        y: -height - Theme.gap
+                        // The page turns on the arrow keys, so it needs the
+                        // keyboard back.
+                        onClosed: view.forceActiveFocus()
+                    }
                 }
             }
         }

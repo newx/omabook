@@ -350,7 +350,9 @@ what is on screen — it asks. That is what keeps the backend format-agnostic.
 `omabookSetAppearance`, `omabookSetAnnotations`, `omabookAddAnnotation`. It calls
 back through `bridge.pageChanged(cfi, fraction, text, chapter, page)`,
 `readerReady()`, `readerFailed(message)`, `saveHighlight(cfi, text, fraction)`
-and `requestNote(cfi, text, fraction)`.
+`requestNote(cfi, text, fraction)`,
+`bookOpened(tocJson, fixedLayout)` before `readerReady()`, and
+`sectionChanged(href)` as the contents entry on screen changes.
 
 Load-bearing details:
 
@@ -380,6 +382,12 @@ Load-bearing details:
 - **`localContentCanAccessFileUrls: true` and
   `localContentCanAccessRemoteUrls: false` are required together.** The page is
   `file://` and must reach the book file, and must not reach the network.
+- **The contents are flattened by the page** into `[{label, href, depth}]`. The
+  panel is a list; nesting only ever shows as an indent.
+- **Appearance is one call carrying every choice.** Text size goes on `html`
+  rather than `body`, so books sized in `rem` follow it too, and line width is
+  foliate's `max-inline-size` attribute, set before the styles so the book is
+  laid out once. None of it applies to a fixed-layout book, and the panel says so.
 - **The web view must hold OS focus.** Arrow-key page turns are handled inside
   the page, so focus is forced on `LoadSucceededStatus`; without it the first
   arrow press after opening a book goes nowhere and reads as broken.
@@ -677,8 +685,7 @@ search, categories and tags; the reader for EPUB, PDF and converted MOBI;
 progress, completion and the reading queue; highlights and notes.
 
 **Still outstanding:** MPRIS is gone with the thing
-that would have published it; live text-scale following; reader appearance
-settings; online metadata providers; manual tag and category editing; packaging
+that would have published it; live text-scale following; online metadata providers; manual tag and category editing; packaging
 and the AUR; backup layer 1; and a handler for the bare file path that
 `Exec=omabook %f` passes.
 

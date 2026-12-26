@@ -62,6 +62,8 @@ uncategorised rather than guessed.
 | Turn the page | the `‹` and `›` buttons, or `←`/`→`, `PageUp`/`PageDown`, `Space` |
 | Highlight a passage | select text, then **Highlight** |
 | Write a note | select text, then **Note** |
+| Jump to a chapter | **Contents**, or `t` |
+| Change text size, spacing, width, typeface or page colour | **Aa** |
 | Leave the book | `Escape`, or **← Library** |
 
 Reading position, highlights and notes are saved as you go. Books move from

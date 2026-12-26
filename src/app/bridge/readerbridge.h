@@ -29,6 +29,13 @@ class ReaderBridge : public QObject {
     Q_PROPERTY(int pdf_page READ pdfPage NOTIFY pdfPageChanged)
     // Non-empty means the book failed to open.
     Q_PROPERTY(QString error READ error NOTIFY errorChanged)
+    // The table of contents as [{label, href, depth}], and the entry the page
+    // on screen falls under. JSON for the reason SidebarModel's lists are:
+    // small, read-only, replaced wholesale.
+    Q_PROPERTY(QString toc_json READ tocJson NOTIFY tocJsonChanged)
+    Q_PROPERTY(QString toc_href READ tocHref NOTIFY tocHrefChanged)
+    // A PDF or a pre-paginated EPUB, whose type cannot be restyled.
+    Q_PROPERTY(bool fixed_layout READ fixedLayout NOTIFY fixedLayoutChanged)
     // True once readerReady() has arrived from the page.
     Q_PROPERTY(bool connected READ connected NOTIFY connectedChanged)
 
@@ -41,11 +48,20 @@ public:
     int pdfPage() const { return m_pdfPage; }
     QString error() const { return m_error; }
     bool connected() const { return m_connected; }
+    QString tocJson() const { return m_tocJson; }
+    QString tocHref() const { return m_tocHref; }
+    bool fixedLayout() const { return m_fixedLayout; }
 
     // Called by the page on every relocate: stores all five, then emits
     // relocated().
     Q_INVOKABLE void pageChanged(const QString &cfi, double fraction, const QString &text,
                                   const QString &chapter, int page);
+
+    // Called once the book is open, before readerReady().
+    Q_INVOKABLE void bookOpened(const QString &tocJson, bool fixedLayout);
+
+    // Called when the page on screen falls under a different contents entry.
+    Q_INVOKABLE void sectionChanged(const QString &href);
 
     // Called once the page has defined everything C++ may call.
     Q_INVOKABLE void readerReady();
@@ -82,6 +98,9 @@ signals:
     void chapterChanged();
     void pdfPageChanged();
     void errorChanged();
+    void tocJsonChanged();
+    void tocHrefChanged();
+    void fixedLayoutChanged();
     void connectedChanged();
 
 private:
@@ -98,6 +117,9 @@ private:
     int m_pdfPage = 0;
     QString m_error;
     bool m_connected = false;
+    QString m_tocJson = QStringLiteral("[]");
+    QString m_tocHref;
+    bool m_fixedLayout = false;
     // Held for the TTS loop and AI page questions; not persisted.
     QString m_pageText;
 };
