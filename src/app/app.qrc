@@ -10,6 +10,8 @@
         <file alias="DetailsView.qml">qml/DetailsView.qml</file>
         <file alias="Field.qml">qml/Field.qml</file>
         <file alias="FlatButton.qml">qml/FlatButton.qml</file>
+        <file alias="KeyRow.qml">qml/KeyRow.qml</file>
+        <file alias="LookupPopup.qml">qml/LookupPopup.qml</file>
         <file alias="IconButton.qml">qml/IconButton.qml</file>
         <file alias="Icons.qml">qml/Icons.qml</file>
         <file alias="Main.qml">qml/Main.qml</file>

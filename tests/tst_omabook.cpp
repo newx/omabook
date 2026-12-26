@@ -13,6 +13,7 @@
 #include "test_repo.h"
 #include "test_import.h"
 #include "test_parsers.h"
+#include "test_online.h"
 
 int main(int argc, char *argv[]) {
     QCoreApplication app(argc, argv);
@@ -25,5 +26,6 @@ int main(int argc, char *argv[]) {
     { RepoTest t;    run(&t); }
     { ImportTest t;  run(&t); }
     { ParsersTest t; run(&t); }
+    { OnlineTest t;  run(&t); }
     return status;
 }

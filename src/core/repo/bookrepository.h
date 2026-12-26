@@ -126,6 +126,10 @@ public:
     // Nothing about it is lost, and re-importing its folder leaves it hidden.
     Result<void> setArchived(qint64 bookId, bool archived);
 
+    // What the online catalogues can add that is not in BookEdit.
+    Result<void> setCover(qint64 bookId, const QString &coverPath);
+    Result<void> setPageCount(qint64 bookId, qint64 pages);
+
     // Re-record how usable a book's text is. Import is idempotent by
     // content hash, so a smarter assessment does not reach books already
     // imported -- they have to be refreshed deliberately.

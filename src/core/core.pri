@@ -15,5 +15,6 @@ SOURCES += \
 include($$PWD/db/db.pri)
 include($$PWD/models/models.pri)
 include($$PWD/repo/repo.pri)
+include($$PWD/online/online.pri)
 include($$PWD/import/import.pri)
 include($$PWD/import/parsers.pri)

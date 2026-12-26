@@ -4,13 +4,12 @@ import QtQuick.Layouts
 import QtQuick.Dialogs
 import com.omabook.app
 
-// Settings: the choices that outlive a session. AI and speech had sections
-// here; with both gone, the only thing left to configure is where the
-// library imports from.
+// Settings: the choices that outlive a session.
 Item {
     id: view
 
     property var library: null
+    property OnlineMetadata online
 
     readonly property bool ready: view.library !== null && view.library !== undefined
 
@@ -70,6 +69,50 @@ Item {
                     Layout.fillWidth: true
                     visible: view.ready && view.library.busy
                     text: view.ready ? view.library.status_line : ""
+                    color: Theme.muted
+                    elide: Text.ElideRight
+                    font.pixelSize: 12
+                }
+            }
+
+            // ---------------------------------------------------------------
+            SettingsHeading { text: "ONLINE BOOK DETAILS" }
+
+            SettingsRow {
+                label: "Look books up"
+                hint: "Finds missing details and covers in Open Library. Sends the title, author and "
+                    + "ISBN of the book being looked up, and nothing else. Never happens by itself."
+
+                ChoiceRow {
+                    options: [{ value: false, label: "Off" }, { value: true, label: "On" }]
+                    current: view.online ? view.online.enabled : false
+                    onPicked: (value) => view.online.enabled = value
+                }
+            }
+
+            KeyRow {
+                visible: view.online && view.online.enabled
+                label: "Google Books key"
+                hint: googleProblem || "Optional. Google no longer answers without one; with it, both are searched."
+                stored: view.online ? view.online.has_google_key : false
+                property string googleProblem: ""
+                onSaveRequested: (key) => googleProblem = view.online.setGoogleKey(key)
+            }
+
+            SettingsRow {
+                visible: view.online && view.online.enabled
+                label: "Whole library"
+                hint: "For books with no description or no cover. Only fills blanks, and only when the "
+                    + "title and author leave no doubt."
+
+                FlatButton {
+                    text: view.online && view.online.filling ? "Stop" : "Fill in missing details"
+                    enabled: view.online && (view.online.filling || !view.online.busy)
+                    onClicked: view.online.filling ? view.online.stop() : view.online.fillLibrary()
+                }
+                Label {
+                    Layout.fillWidth: true
+                    text: view.online ? view.online.status_line : ""
                     color: Theme.muted
                     elide: Text.ElideRight
                     font.pixelSize: 12

@@ -396,9 +396,8 @@ In rough order of value.
       the cheapest remaining integration win
 - [x] Reader appearance settings: text size, line spacing and width, typeface,
       page colour, alignment. Table of contents panel
-- [ ] `FetchMetadata` — Open Library then Google Books, raw payloads kept in
-      `books.metadata`. Also what would supply covers for the books whose files
-      contain no image
+- [x] Online book details and covers — Open Library, and Google Books with a key.
+      Opt-in; supplies covers for the books whose files contain no image
 - [ ] Re-read metadata for books already imported. Import is idempotent by
       content hash, so a fixed extractor does not retroactively improve existing
       rows — they must be deliberately refreshed
