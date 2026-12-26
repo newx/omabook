@@ -19,7 +19,9 @@ const QList<AiProvider> &AiProviders::all() {
           // a long chapter in one go.
           QStringLiteral("anthropic/claude-haiku-5.5"),
           // Many languages, because a library has books in more than one.
-          QStringLiteral("baai/bge-m3") },
+          QStringLiteral("baai/bge-m3"),
+          // A page for a fifth of a cent, and small enough to run at home too.
+          QStringLiteral("hexgrad/kokoro-82m") },
     };
     return providers;
 }

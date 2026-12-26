@@ -25,6 +25,14 @@ depends=(
   'xdg-desktop-portal'
 )
 
+# Reading aloud, on this branch. Each is loaded only when it is used, and the
+# reader says which one is missing.
+optdepends=(
+  'qt6-multimedia: reading aloud'
+  'qt6-multimedia-ffmpeg: reading aloud'
+  'qt6-speech: reading aloud with the desktop voice'
+)
+
 makedepends=('qt6-base')
 
 # No source array: this builds the checkout it sits in, the way omawrite's

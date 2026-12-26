@@ -53,6 +53,41 @@ QByteArray AiWire::embeddingBody(const QString &model, const QStringList &texts)
     return QJsonDocument(body).toJson(QJsonDocument::Compact);
 }
 
+QByteArray AiWire::speechBody(const QString &model, const QString &voice, const QString &text) {
+    const QJsonObject body {
+        { QStringLiteral("model"), model },
+        { QStringLiteral("input"), text },
+        { QStringLiteral("voice"), voice },
+        { QStringLiteral("response_format"), QStringLiteral("mp3") },
+    };
+    return QJsonDocument(body).toJson(QJsonDocument::Compact);
+}
+
+Result<QByteArray> AiWire::readSpeech(int status, const QByteArray &body, const QString &provider) {
+    const QString problem = errorIn(status, body, provider);
+    if (!problem.isEmpty())
+        return Error::net(problem);
+    // Saved, this would be a file that never plays.
+    if (body.isEmpty() || body.startsWith('{') || body.startsWith('<'))
+        return Error::decode(QStringLiteral("%1 answered with something that is not sound.").arg(provider));
+    return Result<QByteArray>::ok(body);
+}
+
+Result<QStringList> AiWire::readVoices(int status, const QByteArray &body, const QString &provider) {
+    const QString problem = errorIn(status, body, provider);
+    if (!problem.isEmpty())
+        return Error::net(problem);
+    QStringList voices;
+    for (const QJsonValue &entry : QJsonDocument::fromJson(body).object().value(QStringLiteral("voices")).toArray()) {
+        const QString name = entry.isString() ? entry.toString() : entry[QStringLiteral("id")].toString();
+        if (!name.isEmpty())
+            voices.append(name);
+    }
+    if (voices.isEmpty())
+        return Error::net(QStringLiteral("%1 did not list any voices.").arg(provider));
+    return Result<QStringList>::ok(voices);
+}
+
 bool AiWire::isPassing(int status) {
     return status == 429 || status == 502 || status == 503;
 }
@@ -142,6 +177,8 @@ Result<QList<AiModel>> AiWire::readModels(int status, const QByteArray &body, co
         model.promptPrice = perMillion(pricing.value(QStringLiteral("prompt")));
         model.answerPrice = perMillion(pricing.value(QStringLiteral("completion")));
         model.context = entry.value(QStringLiteral("context_length")).toInteger();
+        for (const QJsonValue &voice : entry.value(QStringLiteral("supported_voices")).toArray())
+            model.voices.append(voice.toString());
         models.append(model);
     }
     if (models.isEmpty())

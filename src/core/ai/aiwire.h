@@ -14,6 +14,7 @@ struct AiModel {
     double promptPrice = -1; // dollars per million tokens; -1 when not given
     double answerPrice = -1;
     qint64 context = 0;
+    QStringList voices; // of a speech model that lists them
 
     // "$0.10 in, $0.50 out per million tokens"
     QString priceLine() const;
@@ -29,6 +30,11 @@ QByteArray embeddingBody(const QString &model, const QStringList &texts);
 // with a gap in it would file every later vector under the wrong book.
 Result<QList<QVector<float>>> readEmbeddings(int status, const QByteArray &body, const QString &provider,
                                              qsizetype expected);
+
+QByteArray speechBody(const QString &model, const QString &voice, const QString &text);
+Result<QByteArray> readSpeech(int status, const QByteArray &body, const QString &provider);
+// Bare names in some builds of Kokoro's server, objects with an id in others.
+Result<QStringList> readVoices(int status, const QByteArray &body, const QString &provider);
 
 Result<QList<AiModel>> readModels(int status, const QByteArray &body, const QString &provider);
 

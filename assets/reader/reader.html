@@ -577,26 +577,6 @@ window.omabookNext = () => { view.next(); return true }
 window.omabookPrev = () => { view.prev(); return true }
 window.omabookGoTo = (target) => { view.goTo(target); return true }
 
-// What is on screen right now. Reading aloud asks for this at the moment the
-// button is clicked, rather than trusting the text cached at the last
-// relocate, so it always starts at the top of the page in front of the reader.
-window.omabookPageText = () => visibleText(view.lastLocation)
-
-// Turn the page and hand back the new page's text. This is the primitive the
-// TTS autoplay loop is built on: it resolves only once the page has actually
-// moved, and to null at the end of the book.
-window.omabookAdvance = async (timeoutMs = 4000) => {
-  const before = view.lastLocation?.fraction ?? 0
-  const deadline = Date.now() + timeoutMs
-  try { await view.next() } catch (e) { return null }
-  while (Date.now() < deadline) {
-    await new Promise(r => setTimeout(r, 100))
-    const now = view.lastLocation?.fraction ?? 0
-    if (now !== before) return visibleText(view.lastLocation)
-  }
-  return null
-}
-
 // The contents as rows rather than a tree: the panel is a list, and nesting
 // only shows in it as an indent.
 const flattenToc = (items, depth = 0) => (items || []).flatMap(item => [
