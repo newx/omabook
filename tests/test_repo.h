@@ -13,6 +13,7 @@
 #include "core/repo/bookrepository.h"
 #include "core/repo/noterepository.h"
 #include "core/repo/settingsrepository.h"
+#include "core/repo/readingsessions.h"
 #include "core/repo/shelfrepository.h"
 #include "core/repo/taxonomy.h"
 #include "core/result.h"
@@ -217,6 +218,70 @@ private slots:
         QCOMPARE(read.toJson(), rule.toJson());
         QVERIFY(ShelfRule::fromJson(QStringLiteral("{\"status\":\"lost\"}")).isErr());
         QVERIFY(ShelfRule::fromJson(QStringLiteral("nonsense")).isErr());
+    }
+
+    // --- Reading time ------------------------------------------------------
+
+    void timeIsCreditedFromPageTurnsNotFromAnOpenBook() {
+        auto db = Database::openForTest();
+        QSqlDatabase &c = db->connection();
+        const qint64 book = BookRepository(c).insert(
+            makeBook(QStringLiteral("A"), QStringLiteral("/a"), QStringLiteral("a"))).value();
+        const QDateTime t(QDate(2026, 5, 10), QTime(20, 0));
+        const QDate day = t.date();
+        const auto total = [&] { return ReadingStatsRepository(c).read(day).value().totalSeconds; };
+
+        ReadingTracker clock;
+        clock.start(book, t);
+        QVERIFY(clock.touch(c, t.addSecs(5)).isOk());
+        QCOMPARE(total(), qint64(0)); // too short to be a session yet
+        QVERIFY(clock.touch(c, t.addSecs(60)).isOk());
+        QCOMPARE(total(), qint64(60));
+        // An hour on one page is five minutes on it and the rest elsewhere.
+        QVERIFY(clock.touch(c, t.addSecs(3660)).isOk());
+        QCOMPARE(total(), qint64(360));
+
+        QVERIFY(clock.pause(c, t.addSecs(3670)).isOk());
+        QVERIFY(clock.touch(c, t.addSecs(3700)).isOk());
+        clock.resume(t.addSecs(4000));
+        QVERIFY(clock.stop(c, t.addSecs(4020)).isOk());
+        QCOMPARE(total(), qint64(390));
+        QVERIFY(clock.touch(c, t.addSecs(4100)).isOk());
+        QCOMPARE(total(), qint64(390));
+
+        // Its hours outlive the book.
+        QVERIFY(BookRepository(c).deleteBook(book).isOk());
+        QCOMPARE(total(), qint64(390));
+    }
+
+    void readingPastMidnightIsTwoDays() {
+        auto db = Database::openForTest();
+        QSqlDatabase &c = db->connection();
+        const qint64 book = BookRepository(c).insert(
+            makeBook(QStringLiteral("A"), QStringLiteral("/a"), QStringLiteral("a"))).value();
+        const QDateTime t(QDate(2026, 5, 10), QTime(23, 58));
+        ReadingTracker clock;
+        clock.start(book, t);
+        QVERIFY(clock.touch(c, t.addSecs(60)).isOk());
+        QVERIFY(clock.touch(c, t.addSecs(180)).isOk());
+        QVERIFY(clock.touch(c, t.addSecs(240)).isOk());
+
+        const ReadingStats stats = ReadingStatsRepository(c).read(QDate(2026, 5, 11)).value();
+        QCOMPARE(stats.days.size(), 30);
+        QCOMPARE(stats.days.at(28).seconds, qint64(180));
+        QCOMPARE(stats.days.at(29).seconds, qint64(60));
+        QCOMPARE(stats.daysRead, qint64(2));
+        QCOMPARE(stats.streak, qint64(2));
+        QCOMPARE(stats.topBooks.first().seconds, qint64(240));
+    }
+
+    void aStreakSurvivesTodayNotBeingOverYet() {
+        const QDate today(2026, 5, 10);
+        const auto ago = [&](int days) { return today.addDays(-days); };
+        QCOMPARE(ReadingStatsRepository::streakOf({}, today), qint64(0));
+        QCOMPARE(ReadingStatsRepository::streakOf({ ago(1), ago(2) }, today), qint64(2));
+        QCOMPARE(ReadingStatsRepository::streakOf({ ago(0), ago(1), ago(3) }, today), qint64(2));
+        QCOMPARE(ReadingStatsRepository::streakOf({ ago(2) }, today), qint64(0));
     }
 
     // --- ReaderAppearance ------------------------------------------------

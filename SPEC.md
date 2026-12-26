@@ -598,6 +598,16 @@ refused: it would be a second *All*.
 A shelf never changes kind. Turning a hand-made list into a rule would throw the
 list away without saying so.
 
+### 5.16 Reading time
+
+**A book left open is not being read.** Nothing measures wall-clock time: a page
+turn vouches for the time since the last one, up to five minutes, and losing
+window focus stops the clock. Under ten seconds is not a session. The row is
+updated at every page turn, so a crash costs one page.
+
+`day` is stored as the reader's own calendar day, and a session that crosses
+midnight becomes two. Deleting a book keeps its hours, without the title.
+
 ## 6. Process model, services, and the deferred server
 
 ### 6.1 No daemon, by construction

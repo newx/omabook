@@ -101,6 +101,14 @@ Item {
         onChanged: if (bridgeObject.connected) reader.applyAppearance()
     }
 
+    // Counts the time between page turns, while the window has the desktop's
+    // attention. Closing the book stops it: the clock goes with the reader.
+    ReadingClock { id: readingClock }
+    Connections {
+        target: Qt.application
+        function onActiveChanged() { readingClock.setActive(Qt.application.active) }
+    }
+
     property bool showingContents: false
 
     function goTo(target) {
@@ -191,10 +199,12 @@ Item {
             // Persist position as the reader moves. Debounced so a fast page
             // flick does not mean a write per frame.
             saveTimer.restart()
+            readingClock.touch()
         }
 
         onConnectedChanged: {
             if (connected) reader.paintAnnotations()
+            if (connected) readingClock.start(reader.bookId)
             if (connected) reader.applyAppearance()
             if (reader.probingHighlight && connected) highlightProbe.start()
             if (!reader.verifying || !connected) return
