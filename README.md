@@ -131,8 +131,9 @@ and back does not quietly change what you are looking at.
 Single-letter keys do nothing while you are typing in the search field, so
 looking for *Shape Up* does not send you to the sidebar on the first keystroke.
 
-In a book, `←`/`→`, `PageUp`/`PageDown` and `Space` turn pages, and `Escape`
-returns to the library.
+In a book, `←`/`→`, `PageUp`/`PageDown` and `Space` turn pages, `t`
+opens the contents, `a` the assistant when AI is on, and `Escape` returns to the
+library.
 
 ## Screens
 
@@ -198,6 +199,13 @@ only you can read. Both models can be changed, and Settings shows what they cost
 
 Text from your books goes to OpenRouter when a feature needs it, and only then. Which
 model hosts may keep it is a setting in your OpenRouter account.
+
+- **Explain a selection.** Select text while reading and choose *Explain*, *Context*
+  or *Define*.
+- **Summaries** of the page or the chapter, in the assistant panel (`a`). Chapter
+  summaries are kept.
+- **Ask about a book.** By default it answers only from what you have read so far, so
+  it cannot give the ending away.
 
 ## Requirements
 

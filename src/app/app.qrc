@@ -2,6 +2,8 @@
     <qresource prefix="/">
         <file alias="AiSection.qml">qml/AiSection.qml</file>
         <file alias="AppearancePopup.qml">qml/AppearancePopup.qml</file>
+        <file alias="AnswerBox.qml">qml/AnswerBox.qml</file>
+        <file alias="AssistPanel.qml">qml/AssistPanel.qml</file>
         <file alias="BookCard.qml">qml/BookCard.qml</file>
         <file alias="BrandMark.qml">qml/BrandMark.qml</file>
         <file alias="Chip.qml">qml/Chip.qml</file>
