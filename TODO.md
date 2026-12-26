@@ -19,7 +19,9 @@ Read it before starting any phase.
 
 ## Phase S — Strip the AI and speech features — **done**
 
-This branch is the library and reader alone. The reduction is real rather than a
+Both came back later in another shape, on the reader's own key: see Phase P3.
+
+What this phase left was the library and reader alone. The reduction is real rather than a
 switch: the code is deleted, the dependencies are gone, and the schema has been
 dropped.
 
@@ -337,10 +339,11 @@ project, and an early spike is why the handshake rule exists.
 
 ---
 
-## Phase P7 — Reading aloud and the assistant — **removed on this branch**
+## Phase P7 — Reading aloud and the assistant — **replaced**
 
 `TtsController` and `AiController`, their worker threads, and `AiPanel.qml`,
-`AskView.qml` and `AnswerBox.qml`. See `main-with-ai-features`.
+`AskView.qml` and `AnswerBox.qml`, all removed in Phase S. What replaced them is in
+Phase P3.
 
 ## Phase P8 — End-to-end check
 

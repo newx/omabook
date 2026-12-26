@@ -259,11 +259,6 @@ If the package is installed, note that `/usr/share/omabook/reader` takes
 precedence over the copy in your source tree, so a change to the reader needs a
 reinstall — or point `OMABOOK_READER_DIR` at the checkout.
 
-## Branches
-
-`main-with-ai-features` is this one. `main` is the same application without anything
-in *AI features*.
-
 ## History
 
 [SPEC.md](SPEC.md) says what it is meant to be and records what changed in the

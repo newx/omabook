@@ -3,13 +3,9 @@
 A personal book library and reader, in the spirit of Apple Books, built as a
 native Omarchy app in the idiom of `omawrite` and `omacalc`.
 
-**Status:** the specification for this branch, which is `main` plus everything AI.
-**Branch:** `main-with-ai-features`. `main` is the same application with none of it.
+**Status:** the specification for the whole application, AI included.
 **Date:** 2026-08-27
 **Location:** `~/Projects/omabook`
-
-Sections §5.4 to §5.8, §6.2 and §7.4 are where this branch differs. On `main` they
-are stubs, so that the numbering means the same thing on both.
 
 Section numbers are load-bearing: code comments cite them as `SPEC §x`, so a
 section is renumbered only when its `SPEC §x` citations are updated with it.
@@ -142,8 +138,8 @@ system. The reader assets are **not** embedded — see §5.3.
 ### 2.6 Hardware
 
 Developed on an eight-core desktop with integrated graphics and no discrete
-GPU. That mattered when there was inference to run; it does not now. Nothing on
-this branch is compute-bound, and the heaviest thing an import does is render a
+GPU. That mattered when there was inference to run; it does not now. Nothing
+here is compute-bound, and the heaviest thing an import does is render a
 PDF cover.
 
 ---
@@ -222,14 +218,13 @@ must keep opening as the schema moves, and that is a test.
                          summaries, and books.chunked_at / embedded_at /
                          auto_tagged_at
 ...
-011_ai.sql               THIS BRANCH. The tables of §5.6 to §5.8, anew
+011_ai.sql               The tables of §5.6 to §5.8, anew
 ```
 
 **006 is one-way, and that is the point.** A library opened here loses its
-embeddings; re-indexing on `main-with-ai-features` costs roughly two minutes a
-book. Everything a reader actually writes — position, highlights, notes, the
-queue, favourites — is untouched, so a book read on either branch reads fine on
-the other. `metadata_fetched_at` stays: online metadata lookup is not an AI
+embeddings, and 011 starts them again from nothing. Everything a reader actually
+writes — position, highlights, notes, the queue, favourites — is untouched.
+`metadata_fetched_at` stays: online metadata lookup is not an AI
 feature and is still on the roadmap.
 
 **The runner vacuums after applying anything.** `DROP TABLE` frees pages inside
@@ -450,7 +445,7 @@ below it.
 never in the database. Providers are a list (`AiProviders`) with one entry,
 OpenRouter, which carries most models there are, for text and for embeddings. Any
 other that speaks `/chat/completions` and `/embeddings` is one more entry. An earlier
-version of this branch ran on Ollama, with Anthropic beside it; both went when the key
+version ran on Ollama, with Anthropic beside it; both went when the key
 became the reader's own.
 
 **The rule about money:** a feature that waits to be asked is on once AI is; one that
@@ -720,7 +715,7 @@ server.
 
 There is no thread pool. Background work is three patterns and no more, set out
 in CLAUDE.md: a worker
-`QObject` moved to a `QThread` for the import pipeline, which on this branch is
+`QObject` moved to a `QThread` for the import pipeline, which is
 the only long-running work there is; and `QtConcurrent::run` with a
 `QFutureWatcher` for one-shot computation. The only channel between threads is a
 queued signal-slot connection.
@@ -758,7 +753,7 @@ library: readable books scored word-like ≥0.68 and symbol ratio ≤0.016; the 
 broken book — a PDF whose text is an unmapped symbol font — scored 0.29 and 0.19.
 Length alone did not catch it.
 
-On this branch the verdict has no feature to gate, so it becomes a visible
+The verdict has no feature to gate, so it becomes a visible
 library attribute instead: `poor` and `none` show a small badge on the book's
 cover in the grid, `good` and unknown show nothing. That is worth more here than
 it was before — a scanned PDF is now something you can see is a scan rather than
@@ -813,7 +808,7 @@ signal-slot boundary is undefined.
 
 ## 9. Scope
 
-**This branch is the full product:** what `main` has, and §5.4 to §5.8. That is
+**This is the full product:**
 import through metadata and offline classification; library browse, filter,
 search, categories and tags; the reader for EPUB, PDF and converted MOBI;
 progress, completion and the reading queue; highlights and notes.
