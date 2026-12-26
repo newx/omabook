@@ -9,11 +9,15 @@ FocusScope {
 
     property BookDetailsModel details
     property OnlineMetadata online
+    property AiSettings ai
+    property AiLibrary librarian
+    readonly property var can: ai ? ai.can : ({})
     readonly property var book: details ? details.book : ({})
     readonly property bool loaded: details !== null && details.book_id > 0
     property bool editing: false
 
     signal closeRequested()
+    signal bookPicked(int bookId)
     signal readRequested(int bookId)
     signal favoriteToggled(int bookId)
     signal queueToggled(int bookId)
@@ -361,6 +365,46 @@ FocusScope {
                         }
                     }
 
+                    // What the model would file it under. Taken one by one.
+                    Flow {
+                        Layout.fillWidth: true
+                        visible: page.can.filing === true && !page.editing
+                        spacing: 6
+                        FlatButton {
+                            text: "Suggest category and tags"
+                            enabled: page.librarian !== null && !page.librarian.filing
+                            onClicked: page.librarian.suggestFiling()
+                        }
+                        FlatButton {
+                            visible: page.librarian !== null && page.librarian.suggested_category !== ""
+                            text: page.librarian ? "File under " + page.librarian.suggested_category : ""
+                            onClicked: {
+                                page.details.setCategory(page.librarian.suggested_category)
+                                page.librarian.dropCategory()
+                            }
+                        }
+                        Repeater {
+                            model: page.librarian ? page.librarian.suggested_tags : []
+                            delegate: FlatButton {
+                                required property string modelData
+                                text: "+ " + modelData
+                                onClicked: {
+                                    var tag = modelData
+                                    page.details.addTag(tag)
+                                    page.librarian.dropTag(tag)
+                                }
+                            }
+                        }
+                        Label {
+                            height: 30
+                            visible: text !== ""
+                            verticalAlignment: Text.AlignVCenter
+                            text: page.librarian ? page.librarian.filing_status : ""
+                            color: Theme.muted
+                            font.pixelSize: 12
+                        }
+                    }
+
                     Heading { text: "DESCRIPTION"; visible: page.editing || !!page.book.description }
                     Label {
                         Layout.fillWidth: true
@@ -390,6 +434,14 @@ FocusScope {
                                 radius: Theme.radiusSm
                             }
                         }
+                    }
+
+                    Heading { text: "SIMILAR BOOKS"; visible: page.can.similar === true && !page.editing }
+                    SimilarBooks {
+                        Layout.fillWidth: true
+                        visible: page.can.similar === true && !page.editing
+                        librarian: page.librarian
+                        onBookPicked: (bookId) => page.bookPicked(bookId)
                     }
 
                     Heading { text: "DETAILS"; visible: !page.editing }

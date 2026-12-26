@@ -12,13 +12,16 @@
 
 #include "core/ai/aiclient.h"
 #include "core/ai/aiwire.h"
+#include "core/ai/bookvectors.h"
 #include "core/ai/features.h"
+#include "core/ai/librarian.h"
 #include "core/ai/passages.h"
 #include "core/ai/prompts.h"
 #include "core/ai/summarystore.h"
 #include "core/ai/vectors.h"
 #include "core/db/database.h"
 #include "core/repo/bookrepository.h"
+#include "core/repo/taxonomy.h"
 
 class AiTest : public QObject {
     Q_OBJECT
@@ -229,6 +232,83 @@ private slots:
         QVERIFY(!Prompts::pageSummary(QStringLiteral("x"), where).text.contains(QStringLiteral("Author")));
         QVERIFY(Prompts::askBook(QStringLiteral("q"), {}, where, true).instructions.contains(QStringLiteral("not finished")));
         QVERIFY(!Prompts::askBook(QStringLiteral("q"), {}, where, false).instructions.contains(QStringLiteral("not finished")));
+    }
+
+    void booksAreComparedOnceAndAgainWhenTheyChange() {
+        auto db = Database::openForTest();
+        const qint64 a = addBook(*db, QStringLiteral("A"));
+        const qint64 b = addBook(*db, QStringLiteral("B"));
+        const qint64 c = addBook(*db, QStringLiteral("C"));
+        TagRepository tags(db->connection());
+        QVERIFY(tags.attach(a, tags.ensure(QStringLiteral("Sea")).value(), QStringLiteral("user")).isOk());
+        QVERIFY(tags.attach(c, tags.ensure(QStringLiteral("Sea")).value(), QStringLiteral("user")).isOk());
+
+        BookVectors vectors(db->connection());
+        const QString m = QStringLiteral("m");
+        QCOMPARE(vectors.related(a, 9).value(), QList<qint64> { c });
+        QVERIFY(vectors.similar(a, m, 9).value().isEmpty());
+
+        const QList<BookVectors::Pending> all = vectors.pending(m).value();
+        QCOMPARE(all.size(), 3);
+        QCOMPARE(all.first().text, QStringLiteral("A\nSea"));
+        QVERIFY(vectors.put(m, all, { { 1, 0 } }).isErr());
+        QVERIFY(vectors.put(m, all, { { 1, 0 }, { 0.9f, 0.1f }, { 0, 1 } }).isOk());
+        QVERIFY(vectors.pending(m).value().isEmpty());
+        QCOMPARE(vectors.similar(a, m, 9).value(), (QList<qint64> { b, c }));
+        QCOMPARE(vectors.nearest(m, { 0, 7 }, 1).value(), QList<qint64> { c });
+        QCOMPARE(vectors.pending(QStringLiteral("other")).value().size(), 3);
+        QVERIFY(vectors.similar(a, QStringLiteral("other"), 9).value().isEmpty());
+
+        QVERIFY(tags.attach(b, tags.ensure(QStringLiteral("New")).value(), QStringLiteral("user")).isOk());
+        QCOMPARE(vectors.pending(m).value().size(), 1);
+        QVERIFY(BookRepository(db->connection()).setArchived(b, true).isOk());
+        QCOMPARE(vectors.similar(a, m, 9).value(), QList<qint64> { c });
+
+        // Removed while the answer was on its way.
+        QVERIFY(BookRepository(db->connection()).deleteBook(c).isOk());
+        QVERIFY(vectors.put(m, { all.last() }, { { 1, 1 } }).isOk());
+        QVERIFY(vectors.similar(a, m, 9).value().isEmpty());
+    }
+
+    void questionsArePlannedAndAnswersChecked() {
+        const QString q = QStringLiteral("what sea books?");
+        QCOMPARE(Librarian::readPlan(QStringLiteral("no idea"), q).searches, QStringList { q });
+        const auto plan = Librarian::readPlan(
+            QStringLiteral("```{\"searches\":[\"tides\",\"Tides\",\"\",5,\"ports\"],\"titles\":[\"X, Y\"]}```"), q);
+        QCOMPARE(plan.searches, (QStringList { QStringLiteral("tides"), QStringLiteral("ports") }));
+        QCOMPARE(plan.titles.size(), 1);
+
+        QCOMPARE(Librarian::fuse({ { 1, 2 }, { 3, 2 }, { 2 } }, 2), (QList<qint64> { 2, 1 }));
+        QVERIFY(Librarian::fuse({}, 5).isEmpty());
+
+        QList<Librarian::Candidate> books(3);
+        for (int i = 0; i < 3; ++i) {
+            books[i].book.id = 10 + i;
+            books[i].book.title = QStringLiteral("T%1").arg(i);
+        }
+        QVERIFY(Librarian::selectPrompt(q, books).text.contains(QStringLiteral("3. T2")));
+        const auto chosen = Librarian::readSelection(
+            QStringLiteral("{\"picks\":[{\"number\":2,\"reason\":\"r\"},{\"number\":9},{\"number\":\"1\"},{\"number\":2}],"
+                           "\"explanation\":\"e\",\"shelf_name\":\"s\"}"), books);
+        QCOMPARE(chosen.value().picks.size(), 2);
+        QCOMPARE(chosen.value().picks.first().bookId, 11);
+        QCOMPARE(chosen.value().picks.last().bookId, 10);
+        QVERIFY(Librarian::readSelection(QStringLiteral("Sure, T1 is good."), books).isErr());
+        QVERIFY(Librarian::readSelection(QStringLiteral("{\"picks\":[],\"explanation\":\"none\"}"), books).value().picks.isEmpty());
+    }
+
+    void filingKeepsToNamesInUse() {
+        const QStringList categories { QStringLiteral("Sci-Fi"), QStringLiteral("History") };
+        const QStringList tags { QStringLiteral("Deep Sea") };
+        const auto filing = Librarian::readFiling(
+            QStringLiteral("{\"category\":\"sci fi\",\"tags\":[\"deep sea\",\"Whales\",\"whales\",\"Ports\"]}"),
+            categories, tags, QString(), { QStringLiteral("ports") });
+        QCOMPARE(filing.value().category, QStringLiteral("Sci-Fi"));
+        QCOMPARE(filing.value().tags, (QStringList { QStringLiteral("Deep Sea"), QStringLiteral("Whales") }));
+        // Where it is already is not a suggestion.
+        QCOMPARE(Librarian::readFiling(QStringLiteral("{\"category\":\"history\"}"), categories, tags,
+                                       QStringLiteral("History"), {}).value().category, QString());
+        QVERIFY(Librarian::readFiling(QStringLiteral("?"), categories, tags, QString(), {}).isErr());
     }
 
     // Against a server of our own: the key travels, a busy provider is asked

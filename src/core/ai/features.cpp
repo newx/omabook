@@ -29,6 +29,18 @@ const QList<AiFeature> &AiFeatures::all() {
                          "question sends the whole text to the similarity model, once; after that, only the "
                          "question and the passages that fit it."),
           true },
+        { QStringLiteral("similar"), QStringLiteral("Similar books"),
+          QStringLiteral("On a book's page, the books most like it. When you press Compare books, sends the title, "
+                         "author, tags and description of each book to the similarity model."),
+          true },
+        { QStringLiteral("ask_library"), QStringLiteral("Ask your library"),
+          QStringLiteral("Answers a question with books you have, and says why. Sends the question, and the details "
+                         "of the books that might answer it. The first question also compares the books."),
+          true },
+        { QStringLiteral("filing"), QStringLiteral("Suggest category and tags"),
+          QStringLiteral("On a book's page, when asked. Sends the book's details, or its opening when it has no "
+                         "description, and the names of your categories and tags. You choose what to take."),
+          true },
     };
     return features;
 }

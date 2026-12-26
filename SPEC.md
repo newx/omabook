@@ -478,15 +478,25 @@ alone still find passages.
 bound on `ordinal`, worked out from the reading position and erring early, and the
 prompt repeats it. Vectors belong to a model; choosing another embeds again.
 
-### 5.8 Q&A about the library
+### 5.8 The library: similar books, questions, filing
 
-**Removed on this branch.** It lives on `main-with-ai-features`, unchanged and
-working; the section number is kept so that the `SPEC §x` references in code
-and in the other branch's history still resolve.
+`AiLibrary`, with the thinking in `Librarian` and the vectors in `BookVectors`.
 
-`book_embeddings` and the brute-force cosine over it went with this. Library
-search is unaffected: it was always FTS5 and filters, and semantic ranking in
-the search box was never built (§5.1).
+**One vector per book**, over title, authors, category, tags and the start of the
+description, with a hash of that text so that an edited book is embedded again.
+Nothing is embedded without a button: *Compare books* on a book's page, or the first
+question to the library.
+
+- **Similar books**: the nearest eight. Until the books are compared, those sharing
+  tags or the category, and the page says which of the two it is showing.
+- **Ask your library**: a question makes a poor search, so the model first turns it
+  into phrases and titles to look for. Each is searched by meaning and by words, the
+  lists are fused by rank, and the model picks from at most sixty numbered candidates,
+  with a reason for each. Only numbers that were offered count, so it cannot name a
+  book that is not here. If a step fails the next still runs: at worst the closest
+  matches are shown, and it says so. The result can be kept as a shelf (§5.15).
+- **Suggest category and tags**: offered as buttons on the book's page and never
+  applied by itself. Names already in use win over new spellings of them.
 
 ### 5.9 Progress and completion
 

@@ -3,6 +3,7 @@
         <file alias="AiSection.qml">qml/AiSection.qml</file>
         <file alias="AppearancePopup.qml">qml/AppearancePopup.qml</file>
         <file alias="AnswerBox.qml">qml/AnswerBox.qml</file>
+        <file alias="AskView.qml">qml/AskView.qml</file>
         <file alias="AssistPanel.qml">qml/AssistPanel.qml</file>
         <file alias="BookCard.qml">qml/BookCard.qml</file>
         <file alias="BrandMark.qml">qml/BrandMark.qml</file>
@@ -33,6 +34,7 @@
         <file alias="ShelfDialog.qml">qml/ShelfDialog.qml</file>
         <file alias="SidebarRow.qml">qml/SidebarRow.qml</file>
         <file alias="SidebarSection.qml">qml/SidebarSection.qml</file>
+        <file alias="SimilarBooks.qml">qml/SimilarBooks.qml</file>
         <file alias="StatsView.qml">qml/StatsView.qml</file>
         <file alias="Theme.qml">qml/Theme.qml</file>
         <file alias="VectorIcon.qml">qml/VectorIcon.qml</file>
