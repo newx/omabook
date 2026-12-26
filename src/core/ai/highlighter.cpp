@@ -148,7 +148,7 @@ Result<QList<AiMark>> Highlighter::read(const QString &answer, const QStringList
             if (found.isEmpty())
                 continue;
             marks.append({ 0, firstPlace + int(i), found,
-                           value[QStringLiteral("note")].toString().simplified().left(300) });
+                           Prompts::plain(value[QStringLiteral("note")].toString()).simplified().left(300) });
             break;
         }
     }

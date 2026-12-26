@@ -1,5 +1,7 @@
 #include "prompts.h"
 
+#include <QRegularExpression>
+
 namespace {
 
 // Answers are shown as they come (SPEC §5.5), so markup would show as markup.
@@ -84,4 +86,29 @@ Prompt Prompts::askBook(const QString &question, const QStringList &passages, co
                                        "passages do not, even if you know the book.");
     return { instructions, lines(where) + QStringLiteral("\nPassages:\n")
                  + passages.join(QStringLiteral("\n---\n")) + QStringLiteral("\n\nQuestion:\n") + question };
+}
+
+QString Prompts::plain(const QString &answer) {
+    // Marks count only when they hug what they mark and stand clear of the
+    // words around it, or "2 * 3 * 4" and "a*b*c" would lose their stars.
+    static const QRegularExpression heading(QStringLiteral("^#{1,6}[ \\t]+"), QRegularExpression::MultilineOption);
+    static const QRegularExpression bullet(QStringLiteral("^([ \\t]*)[*+][ \\t]+"),
+                                           QRegularExpression::MultilineOption);
+    static const QRegularExpression emphasis(
+        QStringLiteral("(?<![\\w*])(\\*{1,3})(?![\\s*])([^*\\n]+?)(?<!\\s)\\1(?![\\w*])"),
+        QRegularExpression::UseUnicodePropertiesOption);
+    static const QRegularExpression strong(
+        QStringLiteral("(?<!\\w)__(?![\\s_])([^\\n]+?)(?<![\\s_])__(?!\\w|\\.\\w)"),
+        QRegularExpression::UseUnicodePropertiesOption);
+    static const QRegularExpression code(QStringLiteral("(?<!`)`([^`\\n]+)`(?!`)"));
+
+    QString text = answer;
+    text.remove(heading);
+    text.replace(bullet, QStringLiteral("\\1- "));
+    // Twice, for italics inside bold.
+    for (int pass = 0; pass < 2; ++pass)
+        text.replace(emphasis, QStringLiteral("\\2"));
+    text.replace(strong, QStringLiteral("\\1"));
+    text.replace(code, QStringLiteral("\\1"));
+    return text;
 }

@@ -130,9 +130,9 @@ Result<Librarian::Selection> Librarian::readSelection(const QString &answer, con
         if (seen.contains(id))
             continue;
         seen.insert(id);
-        selection.picks.append({ id, pick.value(QStringLiteral("reason")).toString().simplified().left(200) });
+        selection.picks.append({ id, Prompts::plain(pick.value(QStringLiteral("reason")).toString()).simplified().left(200) });
     }
-    selection.explanation = object.value(QStringLiteral("explanation")).toString().trimmed();
+    selection.explanation = Prompts::plain(object.value(QStringLiteral("explanation")).toString()).trimmed();
     selection.shelfName = object.value(QStringLiteral("shelf_name")).toString().simplified().left(60);
     return Result<Selection>::ok(selection);
 }
